@@ -71,6 +71,24 @@ It changes display, not stored numeric precision. Blank-cell formats and column
 resizing are not implemented. Row/column headings and the active selection remain
 visible around the grid, with six contextual softkeys at the bottom.
 
+## Undo and redo
+
+From the worksheet use **`>>` → `>>` → UNDO / REDO**. BACK returns to the parent
+tools page; EXIT returns to the worksheet. Cell commits, formatting, paste,
+fill, clear and row changes share the same history. Undo restores formulas and
+formats as well as values. It leaves your viewport and clipboard alone.
+
+History keeps up to eight prior/future states within a shared 64 KiB source
+payload budget. Large sheets may retain fewer steps; distant states are evicted
+first. An allocation failure leaves the current worksheet and its history intact.
+History lives in RAM and survives normal suspend/resume, but is not saved to disk.
+NEW, DEMO and successful OPEN start a new history; a failed OPEN does not.
+
+Save preserves history. Undo or redo back to the saved state removes the dirty
+asterisk without another disk write. Undo away from it makes the sheet unsaved.
+No-op edits, cursor movement and cancelling an editor draft add no history.
+INFO shows undo/redo counts and accounted history source size.
+
 ## Functions and limits
 
 This first version deliberately bounds the working set: A1:Z256, at most 256
@@ -86,7 +104,8 @@ revision does not implement ABS or SQRT; the app rejects them explicitly.
 Division, invalid syntax, and circular dependencies produce visible engine errors
 where supported rather than substituting zero. Calculations use binary64 and
 do not inherit C47's numerical settings. Date, financial, Excel/ODS, and CSV/TSV
-features are deferred. Undo and workbook-name selection are also deferred.
+features are deferred. Workbook-name selection is also deferred. The
+[feature roadmap](feature-roadmap.md) orders the remaining work.
 
 ## Save, power, and recovery
 
@@ -122,7 +141,9 @@ Leaving for the usual calculator program uses the DMCP platform procedures.
 A clean-reset startup skips automatic loading and lets FILE → OPEN restore work.
 
 The initial DM32 user test confirmed the worksheet/demo but found storage/menu
-failures; the [repair and retest notes](changes/0.1.0-storage-menu-fix.md) describe
-the replacement build. Physical power, USB, keymap, and filesystem behavior must
+failures; the [repair notes](changes/0.1.0-storage-menu-fix.md) describe the fix.
+On 21 November the user reported that the application works well and the menu
+problem appears repaired. The new undo/redo increment still needs its own DM32
+trial. Physical power, USB, keymap, and filesystem behavior must
 still be verified on each device/firmware combination. Battery savings are a design goal
 supported by sleep/refresh behavior, not a measured battery-life claim.

@@ -59,7 +59,8 @@ void Renderer::worksheet(const Application& app){
     auto& c=canvas;
     c.rect(0,0,400,19);
     c.text(4,2,"SHEETS47",2,2,true,120);
-    c.text(226,3,std::string("WORKBOOK")+(app.dirty()?" *":""),1,2,true,168);
+    auto page=menu_page(app.menu);
+    c.text(226,3,std::string(page?page->title:"WORKBOOK")+(app.dirty()?" *":""),1,2,true,168);
     auto cell=app.mode==Mode::Editor||app.mode==Mode::Alphabet?app.edit_origin():app.view.active;
     c.outline(1,22,47,20);
     c.text(5,25,address(cell),1,2,false,42);
@@ -131,9 +132,9 @@ void Renderer::draw(const Application& app){
             c.text(x,y,app.functions[i],1,2,selected);}
     }else if(app.mode==Mode::Help||app.mode==Mode::Info){
         c.rect(0,46,400,145,false);
-        const char* help[]={"NAV: 8/2/4/6 MOVE; ENTER EDIT","EDIT: F1 ABC; F2 REF; F3 FUNC","ABC: UP/DN BANK; F1-F6 LETTERS","FORM: =; REF INSERTS A1 ADDRESS","RANGE: MOVE THEN COPY OR FILLDN","FILE: SAVE / OPEN / NEW / DEMO","SHIFT+0 SETUP; SHIFT+EXIT OFF"};
-        if(app.mode==Mode::Help)for(unsigned i=0;i<7;++i)c.text(5,49+int(i)*20,help[i],1,2,false,390);
-        else {c.text(5,50,"SHEETS47 0.1.0 / SPREADER",1,2);c.text(5,73,"A1:Z256 / 256 POPULATED CELLS",1,2);c.text(5,96,"SAVE: /SHEETS47",1,2);c.text(5,119,app.memory_info,1,2);c.text(5,142,"IDLE: SLEEP / CHANGED ROWS ONLY",1,2);c.text(5,165,"HARDWARE TESTING REQUIRED",1,2);}
+        const char* help[]={"NAV: 8/2/4/6 MOVE; ENTER EDIT","EDIT: F1 ABC; F2 REF; F3 FUNC","ABC: UP/DN BANK; F1-F6 LETTERS","FORM: =; REF INSERTS A1 ADDRESS","RANGE: MOVE THEN COPY OR FILLDN","FILE: SAVE / OPEN / NEW / DEMO","MORE: >> THEN >> UNDO / REDO","SHIFT+0 SETUP; SHIFT+EXIT OFF"};
+        if(app.mode==Mode::Help)for(unsigned i=0;i<8;++i)c.text(5,49+int(i)*17,help[i],1,2,false,390);
+        else {char history[64];std::snprintf(history,sizeof history,"UNDO %u / REDO %u / HISTORY %uK",unsigned(app.workbook.undo_count()),unsigned(app.workbook.redo_count()),unsigned(app.workbook.history_bytes()/1024));c.text(5,50,"SHEETS47 0.1.0 / SPREADER",1,2);c.text(5,73,"A1:Z256 / 256 POPULATED CELLS",1,2);c.text(5,96,"SAVE: /SHEETS47",1,2);c.text(5,119,app.memory_info,1,2);c.text(5,142,"IDLE: SLEEP / CHANGED ROWS ONLY",1,2);c.text(5,165,history,1,2);}
     }else if(app.mode==Mode::Confirm){
         c.rect(20,80,360,90,false);c.outline(20,80,360,90,2);c.text(30,92,"CONFIRM",2,2);
         std::string message=app.status;c.text(30,117,message.substr(0,54),1,2,false,340);c.text(30,139,message.size()>54?message.substr(54):"F1 YES / F6 CANCEL",1,2,false,340);

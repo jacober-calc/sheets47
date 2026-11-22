@@ -11,6 +11,8 @@ on calculator hardware.
 
 ![Cell editor](editor-0.1.0-3x.png)
 
+![Edit history with undo and redo](history-0.1.0-3x.png)
+
 Native files are 400 × 240; `-3x` files enlarge pixels without interpolation.
 Generate test PBM frames with `python3 -B tools/build.py host`, then run
 `python3 -B tools/export_screenshots.py`. The optional host viewer runs these

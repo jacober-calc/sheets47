@@ -17,6 +17,7 @@ leaving memory for the interface and reliable workbook storage.
 
 **Version 0.1.0 is in development on `dev`.** It includes a graphical worksheet,
 cell/formula editor, reference/function pickers, copy/paste, fill down, row edits,
+bounded undo/redo with saved-state tracking,
 number formats, and versioned save/load under `/SHEETS47`. Device builds produce
 `sheets47.pg5`; the host view runs the same commands, renderer, and engine.
 Hardware qualification remains separate from host checks and cross-link results.
@@ -24,6 +25,10 @@ Hardware qualification remains separate from host checks and cross-link results.
 The initial DM32 trial found storage and system-menu access failures. The
 [0.1.0 repair notes](docs/changes/0.1.0-storage-menu-fix.md) explain the fixes,
 regression checks, and pending device retest.
+
+On 21 November the user reported that the application works well on DM32 and the
+menu issue appears repaired. The next development increment adds shared edit
+history and registered menu pages; that increment needs its own device trial.
 
 Use **FILE → DEMO** to explore the sample worksheet. See the
 [implemented worksheet, range selection, and editor](docs/screenshots/README.md).
@@ -33,6 +38,7 @@ Use **FILE → DEMO** to explore the sample worksheet. See the
 - [Build, test, and run the host view](docs/building.md)
 - [Version 0.1.0 user guide and limitations](docs/user-guide.md)
 - [Version 0.1.0 validation evidence](docs/validation-0.1.0.md)
+- [Feature dependency roadmap](docs/feature-roadmap.md)
 - [Screenshots of the implemented application](docs/screenshots/README.md)
 - [Graphical worksheet concepts based on Chess47/Nav47 references](docs/design/README.md)
 - [Detailed engine and application report, 12 November 2026](docs/reports/2026-11-12-engine-and-application-report.pdf)

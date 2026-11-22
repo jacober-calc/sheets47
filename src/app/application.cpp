@@ -8,7 +8,7 @@ Application::Application(Storage& storage):storage_(storage) {}
 void Application::notify(const char* value){std::snprintf(status,sizeof status,"%s",value);}
 bool Application::start(){
     auto result=storage_.load(workbook,view);
-    saved_generation_=workbook.generation();
+    saved_revision_=workbook.revision();
     move(0,0);
     if(result==LoadResult::Loaded)notify(storage_.error()[0]?storage_.error():"Workbook opened");
     else if(result==LoadResult::Empty)notify("NEW: ENTER/EDIT to enter a cell");
@@ -17,7 +17,7 @@ bool Application::start(){
 }
 bool Application::feedback(bool ok){notify(ok?"READY":workbook.error());return ok;}
 bool Application::save(){
-    if(storage_.save(workbook,view)){saved_generation_=workbook.generation();notify("SAVED /SHEETS47");return true;}
+    if(storage_.save(workbook,view)){saved_revision_=workbook.revision();notify("SAVED /SHEETS47");return true;}
     notify(storage_.error());return false;
 }
 bool Application::suspend(){return !dirty() || save();}
@@ -56,7 +56,7 @@ void Application::execute(Pending pending){
     else if(pending==Pending::Demo){if(feedback(workbook.demo())){view={};view.active={1,3};notify("DEMO: edit B2 to change totals");}}
     else if(pending==Pending::Open){
         auto result=storage_.load(workbook,view);
-        if(result==LoadResult::Loaded){saved_generation_=workbook.generation();notify(storage_.error()[0]?storage_.error():"Workbook opened");move(0,0);}
+        if(result==LoadResult::Loaded){saved_revision_=workbook.revision();notify(storage_.error()[0]?storage_.error():"Workbook opened");move(0,0);}
         else notify(result==LoadResult::Empty?"No saved workbook":storage_.error());
     }else if(pending==Pending::Clear)feedback(workbook.clear(selection()));
     else if(pending==Pending::DeleteRow)feedback(workbook.erase_row(view.active.row));
@@ -75,8 +75,30 @@ std::array<const char*,6> Application::softkeys() const {
     if(editing())return {"ABC","REF","FUNC","(",")","CANCEL"};
     if(menu==Menu::Range)return {"COPY","PASTE","FILLDN","INSROW","CLEAR","BACK"};
     if(menu==Menu::File)return {"SAVE","OPEN","NEW","DEMO","SETUP","BACK"};
-    if(menu==Menu::More)return {"GO TO","INSROW","DELROW","HELP","INFO","BACK"};
+    if(auto page=menu_page(menu)){
+        std::array<const char*,6> labels{};
+        for(size_t i=0;i<labels.size();++i)labels[i]=page->items[i].label;
+        return labels;
+    }
     return {"EDIT","RANGE","FORM","FORMAT","FILE",">>"};
+}
+void Application::menu_action(MenuAction action){
+    switch(action){
+        case MenuAction::GoTo:editor.clear();edit_cursor=0;mode=Mode::GoTo;notify("Enter address, e.g. A12; ENTER");break;
+        case MenuAction::InsertRow:feedback(workbook.insert_row(view.active.row));break;
+        case MenuAction::DeleteRow:confirm(Pending::DeleteRow,"Delete this row and shift cells up?");break;
+        case MenuAction::Help:mode=Mode::Help;break;
+        case MenuAction::Info:mode=Mode::Info;break;
+        case MenuAction::History:menu=Menu::History;break;
+        case MenuAction::Undo:case MenuAction::Redo:{
+            bool ok=action==MenuAction::Undo?workbook.undo():workbook.redo();
+            if(ok){selecting=false;move(0,0);notify(action==MenuAction::Undo?"UNDONE":"REDONE");}
+            else notify(workbook.error());
+            break;
+        }
+        case MenuAction::Back:if(auto page=menu_page(menu))menu=page->parent;break;
+        case MenuAction::None:break;
+    }
 }
 bool Application::handle(Event event){
     try{
@@ -169,12 +191,7 @@ bool Application::handle(Event event){
                 else if(f==2){if(dirty())confirm(Pending::New,"Discard unsaved edits and create new?");else execute(Pending::New);}
                 else if(f==3){if(dirty())confirm(Pending::Demo,"Replace unsaved sheet with demo?");else execute(Pending::Demo);}
                 else if(f==4)setup_request_=true;else menu=Menu::Worksheet;
-            }else {
-                if(f==0){editor.clear();edit_cursor=0;mode=Mode::GoTo;notify("Enter address, e.g. A12; ENTER");}
-                else if(f==1)feedback(workbook.insert_row(view.active.row));
-                else if(f==2)confirm(Pending::DeleteRow,"Delete this row and shift cells up?");
-                else if(f==3)mode=Mode::Help;else if(f==4)mode=Mode::Info;else menu=Menu::Worksheet;
-            }
+            }else if(auto page=menu_page(menu))menu_action(page->items[f].action);
         }else return false;
         return true;
     }catch(const std::bad_alloc&){notify("Memory full; cancel edit or save workbook");return true;}

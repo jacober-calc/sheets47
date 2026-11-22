@@ -131,6 +131,83 @@ static void capacity(){
     require(!scalar.insert_row(0)&&scalar.generation()==before,"reference shifted beyond application bounds rejected");
     std::puts("PASS populated-cell cap, clustered/scattered cells, forward/reverse chains, array and structural bounds");
 }
+static void history(){
+    Workbook w;require(!w.undo()&&!w.redo(),"empty history reports unavailable");
+    require(w.demo()&&w.undo_count()==0,"demo starts a new document history");
+    auto initial=w.revision();
+    require(w.set({1,1},"5")&&w.undo_count()==1,"edit records prior state");auto edited=w.revision();
+    require(w.undo()&&w.display({5,3})=="18.50"&&w.revision()==initial,"undo restores values and exact revision");
+    require(w.redo()&&w.display({5,3})=="23.50"&&w.revision()==edited,"redo restores calculation and exact revision");
+    require(w.set_format({{1,1},{1,1}},Format::Scientific),"format history fixture");
+    require(w.undo()&&w.format({1,1})==Format::General,"format undo");
+    require(w.redo()&&w.format({1,1})==Format::Scientific,"format redo");
+    require(w.insert_row(1),"structural history fixture");
+    require(compact(w.input({2,3}))=="=B3*C3","inserted formula references");
+    require(w.undo()&&compact(w.input({1,3}))=="=B2*C2"&&w.display({5,3})=="23.50","undo restores structural sources and calculations");
+    require(w.redo()&&compact(w.input({2,3}))=="=B3*C3","redo structural edit");
+    require(w.erase_row(1)&&w.undo()&&w.redo(),"row deletion participates in history");
+    require(w.demo(),"reset fixture before range history");
+    auto captured=w.records();require(w.paste(captured,{{1,1},{3,3}},{10,1}),"range paste history fixture");
+    require(w.undo()&&w.input({10,3}).empty(),"paste undo removes complete pasted block");
+    require(w.redo()&&w.display({10,3})=="7.50","paste redo restores formulas and formats");
+    require(w.fill_down({{1,3},{3,3}})&&w.undo()&&w.redo(),"fill is one reversible edit");
+    require(w.clear({{1,0},{3,3}}),"clear history fixture");
+    require(w.undo()&&w.display({1,3})=="7.50","clear undo restores records");
+    auto revision=w.revision();auto before=w.records();auto undo=w.undo_count(),redo=w.redo_count();
+    require(!w.set({0,0},"=NOW()")&&w.revision()==revision&&w.records()==before,"rejected edit preserves state and revision");
+    require(w.undo_count()==undo&&w.redo_count()==redo,"rejected edit preserves both history directions");
+    require(w.set({0,0},w.input({0,0}))&&w.revision()==revision&&w.redo_count()==redo,"same input preserves redo branch");
+    require(w.clear({{250,25},{255,25}})&&w.revision()==revision,"empty clear creates no history entry");
+    require(w.set_format({{0,0},{0,0}},w.format({0,0}))&&w.revision()==revision,"unchanged format is a no-op");
+    require(w.set({0,0},"branch")&&w.redo_count()==0&&w.revision()>edited,"new edit replaces redo branch with a unique revision");
+    require(w.replace({})&&w.undo_count()==0&&w.redo_count()==0,"document replacement resets history");
+    for(unsigned i=1;i<=20;++i)require(w.set({0,0},std::to_string(i)),"bounded history edit");
+    require(w.undo_count()==Workbook::HistorySteps,"history obeys step cap");
+    for(unsigned i=0;i<Workbook::HistorySteps;++i)require(w.undo(),"retained small edit can undo");
+    require(w.display({0,0})=="12"&&!w.undo(),"oldest edits evicted at depth bound");
+    for(unsigned i=0;i<Workbook::HistorySteps;++i)require(w.redo(),"retained small edit can redo");
+    require(w.display({0,0})=="20"&&!w.redo(),"redo reaches newest state");
+    revision=w.revision();w.clear_history();
+    require(w.undo_count()==0&&w.redo_count()==0&&w.history_bytes()==0&&w.revision()==revision,"clearing RAM history does not modify document");
+
+    std::vector<Record> small,large;
+    for(unsigned i=0;i<MaxCells;++i)large.push_back({{uint16_t(i/16),uint8_t(i%16)},Format::General,std::string(MaxInput-1,'A')});
+    small.assign(large.begin(),large.begin()+64);require(w.replace(small),"history byte-cap fixture");
+    for(unsigned i=0;i<12;++i){
+        require(w.set_format({{0,0},{0,0}},i%2?Format::Fixed2:Format::Scientific),"medium state history fixture");
+        require(w.history_bytes()<=Workbook::HistoryBudget,"history respects byte cap before bulk edit");
+    }
+    require(w.paste(large,{{0,0},{15,15}},{0,0}),"larger bulk change commits as one edit");
+    require(w.undo()&&w.records().size()==64,"undo evicts distant history to retain a larger redo snapshot");
+    require(w.history_bytes()<=Workbook::HistoryBudget,"shared undo/redo source budget holds after swap");
+    require(w.redo()&&w.records().size()==256,"large bulk redo remains available");
+    for(unsigned i=0;i<12;++i){
+        require(w.set({0,0},std::string(MaxInput,char('B'+i))),"large state edit");
+        require(w.history_bytes()<=Workbook::HistoryBudget,"large state history stays within byte cap");
+    }
+    require(w.undo()&&w.redo(),"large states remain reversible within byte budget");
+    std::puts("PASS shared edit history, revisions, no-ops, branching, range/structural edits, depth and byte limits");
+}
+static void history_allocation_failures(){
+    for(bool c_fault:{false,true})for(unsigned operation=0;operation<3;++operation){
+        unsigned failures=0;bool succeeded=false;
+        for(long n=0;n<1000;++n){
+            Workbook w;require(w.demo()&&w.set({1,1},"5")&&w.set({1,1},"7")&&w.undo(),"history allocation fixture");
+            auto revision=w.revision();auto generation=w.generation();auto undo=w.undo_count(),redo=w.redo_count();auto bytes=w.history_bytes();
+            std::string input="9";
+            if(c_fault)c_fail_after=n;else fail_after=n;
+            bool ok=operation==0?w.set({1,1},input):operation==1?w.undo():w.redo();
+            fail_after=c_fail_after=-1;
+            if(ok){succeeded=true;break;}
+            ++failures;
+            require(w.revision()==revision&&w.generation()==generation&&w.display({5,3})=="23.50","failed edit/undo/redo preserves current state");
+            require(w.undo_count()==undo&&w.redo_count()==redo&&w.history_bytes()==bytes,"failure preserves history and its memory budget");
+            require(w.redo()&&w.display({5,3})=="28.50"&&w.undo(),"history usable after allocation failure");
+        }
+        require(succeeded&&failures>5,"history allocation sweep reaches success");
+        std::printf("PASS %s allocation failure at %u points for history operation %u\n",c_fault?"C":"C++",failures,operation);
+    }
+}
 static unsigned allocation_failures(){
     unsigned failures=0;bool succeeded=false;
     for(long n=0;n<2000;++n){
@@ -209,6 +286,34 @@ static void application(){
     require(!app.dirty(),"draft cancellation leaves saved workbook clean");
     std::puts("PASS UI key flows, editing/ref picker, alphabet, partial redraw, suspend/resume model");
 }
+static void history_application(){
+    MemoryFiles files;Storage storage(files);Application app(storage);require(app.start(),"history app startup");
+    app.handle({Key::F5});app.handle({Key::F4});require(app.save(),"save baseline demo");
+    auto saved=app.workbook.revision();unsigned writes=files.writes;
+    app.view.active={1,1};app.handle({Key::F1});app.handle({Key::Backspace});app.handle({Key::Digit,'5'});app.handle({Key::Enter});
+    require(app.dirty(),"cell edit makes workbook dirty");
+    app.handle({Key::F6});app.handle({Key::F6});require(app.menu==Menu::History&&std::string(app.softkeys()[0])=="UNDO","history page reachable through More");
+    Renderer renderer;renderer.draw(app);picture(renderer,output("history.pbm"));
+    app.handle({Key::F1});require(!app.dirty()&&app.workbook.revision()==saved&&app.workbook.display({5,3})=="18.50","undo to saved revision clears dirty indicator");
+    require(app.suspend()&&files.writes==writes,"undo to saved state needs no disk write on sleep");
+    app.handle({Key::F2});require(app.dirty()&&app.workbook.display({5,3})=="23.50","redo restores unsaved edit");
+    require(app.save(),"save after redo");saved=app.workbook.revision();writes=files.writes;
+    app.handle({Key::F1});require(app.dirty(),"undo away from saved revision is unsaved");
+    app.handle({Key::F2});require(!app.dirty()&&app.workbook.revision()==saved&&files.writes==writes,"redo to saved revision becomes clean without writing");
+    app.handle({Key::F6});require(app.menu==Menu::More,"registered Back uses parent page");
+    app.handle({Key::Exit});require(app.menu==Menu::Worksheet,"Exit returns to worksheet");
+    require(app.workbook.undo()&&app.workbook.set({1,1},"8"),"branch from older revision");
+    require(app.dirty()&&app.workbook.redo_count()==0,"branch cannot accidentally reuse saved revision");
+    files.unavailable=true;auto undo=app.workbook.undo_count();
+    require(!app.save()&&app.dirty()&&app.workbook.undo_count()==undo,"failed Save preserves saved marker and history");
+    app.handle({Key::F5});app.handle({Key::F2});require(app.mode==Mode::Confirm,"Open confirms unsaved branch");app.handle({Key::F1});
+    require(app.workbook.undo_count()==undo&&app.dirty(),"failed Open preserves history");
+    files.unavailable=false;
+    app.handle({Key::F5});app.handle({Key::F2});app.handle({Key::F1});
+    require(!app.dirty()&&app.workbook.undo_count()==0&&app.workbook.redo_count()==0,"successful Open starts a clean document history");
+    require(menu_page(Menu::History)->section==MenuSection::Onsheets,"history registered as onsheet functionality");
+    std::puts("PASS saved revision identity, no-write undo/redo, menu parents, failed Save/Open and successful Open history reset");
+}
 static Event named_key(const std::string& name){
     if(name.size()==2&&name[0]=='F'&&name[1]>='1'&&name[1]<='6')return {Key(int(Key::F1)+name[1]-'1')};
     if(name.size()==1&&name[0]>='0'&&name[0]<='9')return {Key::Digit,name[0]};
@@ -234,7 +339,7 @@ unsigned dmcp5_tests();
 int main(int argc,char** argv){
     std::set_terminate([](){fail_after=-1;c_fail_after=-1;void* frames[64];int n=backtrace(frames,64);backtrace_symbols_fd(frames,n,2);std::_Exit(2);});
     if(argc>=2&&std::string(argv[1])=="--repl")return repl(argc>=3?argv[2]:"build/host/SHEETS47");
-    auto start=std::chrono::steady_clock::now();formulas();edits();capacity();auto failures=allocation_failures();auto c_failures=c_allocation_failures();storage();application();checks+=dmcp5_tests();
+    auto start=std::chrono::steady_clock::now();formulas();edits();capacity();history();history_allocation_failures();auto failures=allocation_failures();auto c_failures=c_allocation_failures();storage();application();history_application();checks+=dmcp5_tests();
     double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     std::ofstream report(output("validation.json"));
     report<<"{\n  \"checks\": "<<checks<<",\n  \"allocation_failure_points\": "<<failures<<",\n  \"c_allocation_failure_points\": "<<c_failures<<",\n  \"host_test_ms\": "<<ms<<",\n  \"host_cpp_peak_live_bytes\": "<<peak_bytes<<",\n  \"note\": \"Host only; peak-byte instrumentation excludes direct libc allocations and target heap/stack. C fault injection wraps project malloc/realloc calls, not hidden calls inside precompiled shared libraries.\"\n}\n";

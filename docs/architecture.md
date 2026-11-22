@@ -58,6 +58,13 @@ cells in A1:Z256; it is an implementation limit, not a measured device capacity.
 Local Spreader patches reduce tile/pool granularity and repair allocation-error
 propagation, with original hashes and changes recorded in `third_party/`.
 
+The 21 November onsheets foundation centralizes publication for every current
+edit and retains bounded source-only undo/redo snapshots. State revisions are
+restored by history while mutation generations remain monotonic. The saved
+revision controls the dirty indicator. Menu page definitions include a parent
+and onsheets/offsheets section, leaving a common entry contract for future tool
+views. See the [feature roadmap](feature-roadmap.md) for limits and dependencies.
+
 ```mermaid
 flowchart TD
     UI[Worksheet, editor, softkeys] --> APP[Application commands]

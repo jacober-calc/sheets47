@@ -8,6 +8,9 @@
   grid, row/column headings, selection, formula editing, ranges, and scrolling.
   Use the DM32/DM42n display as the main workspace. A headless engine is an
   internal calculation component; engine selection must serve the graphical UI.
+- "Onsheets" and "offsheets" are internal engineering/design terms only. Do not
+  use them in application labels, menus, help, or user-facing documentation.
+  Present features by their normal names, including future advanced tools.
 - The foundation is on `main`; the user created `dev`. Development of `sheets47`
   version `0.1.0` is now authorized on `dev`, using Spreader and the agreed grid
   design. Own saved data/configuration belongs under `/SHEETS47` on the device.
@@ -23,6 +26,17 @@
 
 ## Resources and dependencies
 
+- The user explicitly authorizes running, testing, reading, creating and editing
+  PG5Dock as required for development, including its GUI, headless runner,
+  compatibility services and local test data, without a separate permission
+  question for ordinary task-related use. Its canonical project directory is
+  `/home/jacober/Projects/PG5Dock`; retained staging work is in
+  `/home/jacober/Projects/github/pg5dock`. Follow managed sandbox permissions.
+  This authorization does not replace the explicit deletion-approval rule.
+- Use PG5Dock to exercise the built ARM `.pg5` and device adapter, alongside
+  portable host tests. It is a DMCP5 compatibility bridge, not full firmware or
+  hardware emulation; its success and heap figures do not establish device
+  timing, power, USB, QSPI support or hardware memory measurements.
 - Use `/home/jacober/Projects/Brainbox` as an authorized, read-only reference
   collection. Its inventory and findings are in `docs/research/brainbox.md`.
 - Do not make builds depend on Brainbox or copy entire resource trees into Git.

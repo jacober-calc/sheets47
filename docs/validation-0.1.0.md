@@ -1,19 +1,25 @@
 # sheets47 0.1.0 validation
 
-**Historical initial-build record.** For subsequent repairs, see the
-[storage/menu notes](changes/0.1.0-storage-menu-fix.md) and the
-[16 November DM32-header verification](validation/2026-11-16-dm32-header.json).
-The artifact size, hash, and test count below identify the original build.
+Recorded 21 November 2026. Version 0.1.0 on `dev`, including the undo/redo foundation.
+**Status: host-tested and cross-linked; new undo/redo and menu pages await DM32 trial.**
 
-Recorded 14 November 2026. This is the first implementation on `dev`.
-**Status: host-tested and cross-linked; no calculator hardware test has been performed.**
+The user ran the original build on DM32: the worksheet/demo worked, but Save and
+system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
+record the causes, changes, and retest sequence. Installed firmware/keymap and
+the exact original device binary hash were not supplied. Previous hardware
+feedback does not validate this replacement binary. On 21 November the user
+reported that the previous build works well and the menu issue appears repaired.
+That observation is retained [separately](validation/2026-11-21-dm32-feedback.json).
+The [feature dependency roadmap](feature-roadmap.md) describes the new foundation
+and its downstream dependencies.
 
 ## Artifact and platform
 
 - Program: `sheets47`; metadata version `0.1.0`.
-- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 453,468 bytes.
-- SHA-256: `1ac663588bf496ddb3df1414b2e5890cf624ee9922df0b3d2b08f50038ef2852`.
+- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 455,884 bytes.
+- SHA-256: `f14484d019bbc5534d7881503bf19756b8317b80078d3a42a854d824e609abae`.
 - DMCP5 interface requirement: 3.17, from the pinned official SDK 3.57.
+- Required system keymap: DM32 (`0x32334d44`); the previous wildcard is removed.
 - No QSPI payload, custom USB stack, serial console, or firmware update.
 - ARM compiler: arm-none-eabi-g++ (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623.
 - Host compiler: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0.
@@ -24,7 +30,7 @@ Recorded 14 November 2026. This is the first implementation on `dev`.
 
 | Item | Bytes | What this proves |
 | --- | ---: | --- |
-| Flash image before loader digest | 453,448 / 1,048,576 | Fits the selected SDK program region |
+| Flash image before loader digest | 455,864 / 1,048,576 | Fits the selected SDK program region |
 | `.data` | 984 | Initialized application RAM section |
 | `.bss` | 1,296 | Zero-initialized application RAM section |
 | `.data + .bss` | 2,280 / 8,192 | Fits the selected static RAM region |
@@ -38,12 +44,12 @@ The INFO screen exposes current target free/largest heap for future trials.
 
 ## Host evidence
 
-- 838 checks passed with the actual patched Spreader backend.
+- 2925 checks passed with the actual patched Spreader backend.
 - 72 successive C++ allocation failure points and
   92 project `malloc`/`realloc` failure points
   passed for candidate cell edits, preserving old contents and continued use.
 - AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer passed the
-  same 838 checks. The sanitizer run required execution outside the
+  same 2925 checks. The sanitizer run required execution outside the
   sandbox because LeakSanitizer cannot inspect its threads under tracing.
 - Formula results, dependency updates, invalid syntax, division errors, cycles,
   relative/absolute references, captured clipboard contents, insert/delete/fill,
@@ -55,14 +61,31 @@ The INFO screen exposes current target free/largest heap for future trials.
 - UI tests exercise commit/cancel, reference insertion into the original edited
   cell, letter palette, range mode, unchanged-frame zero updates, partial
   navigation updates, and forced redraw after simulated resume.
+- Shared undo/redo tests cover formulas, formats, paste, fill, clear and row edits;
+  revision identity and saved-state restoration; no-op/branch semantics; eight
+  retained-state and 64 KiB accounted-source bounds; eviction to retain larger
+  redo snapshots; and failed Save/Open. C++ and project C allocation sweeps
+  separately exercise edits on a redo branch, undo and redo. Every injected
+  failure preserves the worksheet and both history directions. History is
+  RAM-only and stores sources, not another calculated engine per entry.
+- Registered menu labels/actions share a parent-page contract. Tests exercise
+  history entry, Back and Exit. The renderer uses page titles; no unimplemented
+  tool buttons are displayed. Engineering section names are not UI labels.
+- The actual DMCP5 file/input/menu adapters also run against SDK declarations
+  with stub firmware services: write-protected idle state, directory creation,
+  scoped write enable, open/write/close failures and exact protection restore,
+  device-adapter save/load, FILE/SAVE, SHIFT+0 with/without release, FILE/SETUP,
+  failed-save continue/cancel, and successful retry. Menu entry checks that no
+  file is open and write permission is restored. Unmapped presses clear SHIFT.
+  These are adapter regression tests, not physical firmware or key-scan tests.
 - A separate three-process test uses the real host filesystem: save the sample
   total 18.50, reopen and edit quantity B2 to obtain 23.50, save again, then
   reopen in another process and recover 23.50. This verifies the host FilePort,
   not the device filesystem.
-- The complete normal host suite took 17.68 ms in this run;
-  the sanitizer run took 192.35 ms. These are test-suite times,
+- The complete normal host suite took 76.79 ms in this run;
+  the sanitizer run took 816.30 ms. These are test-suite times,
   not calculator response measurements or benchmark guarantees.
-- Instrumented host C++ peak live allocation: 216,462
+- Instrumented host C++ peak live allocation: 266,020
   bytes across the suite. This excludes direct libc allocations, renderer memory
   allocated on the host test stack, runtime overhead and target ABI differences.
   It must not be presented as total calculator heap use.
@@ -94,7 +117,8 @@ and controlled save interruption. The host suspend/resume tests cover the
 portable state model, not the firmware power state machine. The optional Tk
 viewer has not been manually exercised in a graphical desktop session here.
 
-No physical calculator was flashed or modified. No compatibility or durability
+The agent did not upload to or modify a physical calculator. The user supplied
+the limited initial DM32 observations above. No compatibility or durability
 claim follows merely from this successful link. Binary, source, notices and
 build evidence are prepared locally for review rather than published remotely.
 

@@ -2,6 +2,7 @@
 #pragma once
 #include "engine/workbook.hpp"
 #include "storage/storage.hpp"
+#include "menus.hpp"
 #include <array>
 
 namespace sheets47 {
@@ -9,7 +10,6 @@ enum class Key { None, Unmapped, Up, Down, Left, Right, Enter, Backspace, Exit, 
     Add, Subtract, Multiply, Divide, Dot, Sign, Exponent, F1, F2, F3, F4, F5, F6 };
 struct Event { Key key = Key::None; char character = 0; };
 enum class Mode { Worksheet, Editor, Reference, Functions, Alphabet, GoTo, Help, Info, Confirm };
-enum class Menu { Worksheet, Range, File, More };
 class Application {
 public:
     explicit Application(Storage&);
@@ -19,7 +19,7 @@ public:
     bool prepare_setup();
     bool suspend();
     void resumed();
-    bool dirty() const { return workbook.generation()!=saved_generation_; }
+    bool dirty() const { return workbook.revision()!=saved_revision_; }
     bool editing() const { return mode==Mode::Editor || mode==Mode::GoTo || mode==Mode::Alphabet; }
     bool alpha() const { return mode==Mode::Alphabet; }
     Cell edit_origin() const { return edit_cell_; }
@@ -44,7 +44,7 @@ public:
     static constexpr std::array<const char*,9> functions{"SUM","AVERAGE","MIN","MAX","COUNT","IF","ROUND","ROUNDUP","ROUNDDOWN"};
 private:
     Storage& storage_;
-    uint32_t saved_generation_=0;
+    uint64_t saved_revision_=0;
     bool setup_request_=false;
     bool setup_without_save_=false;
     std::vector<Record> clipboard_;
@@ -59,5 +59,6 @@ private:
     void confirm(Pending,const char*);
     void execute(Pending);
     bool feedback(bool);
+    void menu_action(MenuAction);
 };
 }

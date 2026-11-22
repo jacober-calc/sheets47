@@ -7,6 +7,7 @@ commit, upload to hardware, download, clean, or delete files.
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 import shlex
 import struct
@@ -18,6 +19,12 @@ OUT=ROOT/'dist/sheets47-0.1.0'
 
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def package_document(text):
+    """A root-level copy of a docs/ page keeps links to packaged docs/."""
+    return re.sub(r'\]\((?![A-Za-z][A-Za-z0-9+.-]*:|#|/)([^)]+)\)',
+                  lambda match:'](docs/'+match.group(1)+')',text)
 
 
 def current_build(mode):
@@ -67,8 +74,10 @@ def main():
             if len(parts)>=3 and parts[1].isdigit():stack.append({'bytes':int(parts[1]),'function':parts[0],'kind':parts[2]})
     stack.sort(key=lambda item:item['bytes'],reverse=True)
     record={
-        'date':'2026-11-15','program':'sheets47','version':'0.1.0','status':'host-tested and cross-linked; storage/menu repair awaits DM32 retest',
+        'date':'2026-11-21','program':'sheets47','version':'0.1.0','status':'host-tested and cross-linked; history/menu foundation awaits DM32 trial',
         'prior_build_device_report':json.loads((ROOT/'docs/validation/2026-11-15-dm32-report.json').read_text()),
+        'latest_prior_build_feedback':json.loads((ROOT/'docs/validation/2026-11-21-dm32-feedback.json').read_text()),
+        'history_policy':{'max_retained_states':8,'accounted_source_budget_bytes':65536,'persistent':False,'target_heap_measured':False},
         'base_git_revision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         'technical_source_set_sha256':technical_source_hash,'source_sha256':sources,
         'program_bytes':len(data),'program_sha256':digest(binary),'interface':f'{cnr}.{version}',
@@ -81,14 +90,18 @@ def main():
     (ROOT/'docs/validation/0.1.0.json').write_text(json.dumps(record,indent=2)+'\n')
     summary=f'''# sheets47 0.1.0 validation
 
-Recorded 15 November 2026. Version 0.1.0 on `dev`, including the storage/menu repair.
-**Status: host-tested and cross-linked; this replacement binary awaits DM32 retest.**
+Recorded 21 November 2026. Version 0.1.0 on `dev`, including the undo/redo foundation.
+**Status: host-tested and cross-linked; new undo/redo and menu pages await DM32 trial.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
 system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
 record the causes, changes, and retest sequence. Installed firmware/keymap and
 the exact original device binary hash were not supplied. Previous hardware
-feedback does not validate this replacement binary.
+feedback does not validate this replacement binary. On 21 November the user
+reported that the previous build works well and the menu issue appears repaired.
+That observation is retained [separately](validation/2026-11-21-dm32-feedback.json).
+The [feature dependency roadmap](feature-roadmap.md) describes the new foundation
+and its downstream dependencies.
 
 ## Artifact and platform
 
@@ -138,6 +151,16 @@ The INFO screen exposes current target free/largest heap for future trials.
 - UI tests exercise commit/cancel, reference insertion into the original edited
   cell, letter palette, range mode, unchanged-frame zero updates, partial
   navigation updates, and forced redraw after simulated resume.
+- Shared undo/redo tests cover formulas, formats, paste, fill, clear and row edits;
+  revision identity and saved-state restoration; no-op/branch semantics; eight
+  retained-state and 64 KiB accounted-source bounds; eviction to retain larger
+  redo snapshots; and failed Save/Open. C++ and project C allocation sweeps
+  separately exercise edits on a redo branch, undo and redo. Every injected
+  failure preserves the worksheet and both history directions. History is
+  RAM-only and stores sources, not another calculated engine per entry.
+- Registered menu labels/actions share a parent-page contract. Tests exercise
+  history entry, Back and Exit. The renderer uses page titles; no unimplemented
+  tool buttons are displayed. Engineering section names are not UI labels.
 - The actual DMCP5 file/input/menu adapters also run against SDK declarations
   with stub firmware services: write-protected idle state, directory creation,
   scoped write enable, open/write/close failures and exact protection restore,
@@ -196,19 +219,22 @@ See [the user guide](user-guide.md), [build instructions](building.md),
     (ROOT/'docs/validation-0.1.0.md').write_text(summary)
     for source,name in [(ROOT/'NOTICE.md','NOTICE.md'),(ROOT/'LICENSE','LICENSE'),(ROOT/'docs/user-guide.md','USER-GUIDE.md'),(ROOT/'docs/validation-0.1.0.md','VALIDATION.md')]:
         (OUT/name).write_bytes(source.read_bytes())
-    documents=['building.md','user-guide.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','changes/0.1.0-storage-menu-fix.md','screenshots/README.md']
+    documents=['building.md','user-guide.md','feature-roadmap.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','validation/2026-11-21-dm32-feedback.json','changes/0.1.0-storage-menu-fix.md','screenshots/README.md']
     documents += [str(path.relative_to(ROOT/'docs')) for path in (ROOT/'docs/screenshots').glob('*.png')]
     for name in documents:
         destination=OUT/'docs'/name;destination.parent.mkdir(parents=True,exist_ok=True)
         destination.write_bytes((ROOT/'docs'/name).read_bytes())
-    (OUT/'VALIDATION.md').write_text(summary.replace('(user-guide.md)','(docs/user-guide.md)').replace('(building.md)','(docs/building.md)').replace('(screenshots/README.md)','(docs/screenshots/README.md)').replace('(validation/0.1.0.json)','(docs/validation/0.1.0.json)').replace('(changes/0.1.0-storage-menu-fix.md)','(docs/changes/0.1.0-storage-menu-fix.md)'))
+    (OUT/'VALIDATION.md').write_text(package_document(summary))
+    (OUT/'USER-GUIDE.md').write_text(package_document((ROOT/'docs/user-guide.md').read_text()))
     (OUT/'README.md').write_text('''# sheets47 0.1.0 review package
 
 `sheets47.pg5` is the standalone DMCP5 application. Interface 3.17 is required.
 The program header requires the DM32 system keymap (`0x32334d44`).
-This storage/menu repair is host-tested and cross-linked, awaiting DM32 retest.
+This undo/redo and menu foundation is host-tested and cross-linked,
+awaiting its own DM32 trial. Version remains 0.1.0.
 
 - [User guide](docs/user-guide.md)
+- [Feature dependency roadmap](docs/feature-roadmap.md)
 - [Validation and measured link sizes](docs/validation-0.1.0.md)
 - [Storage/menu fixes and DM32 retest](docs/changes/0.1.0-storage-menu-fix.md)
 - [Actual application images](docs/screenshots/README.md)
@@ -238,7 +264,7 @@ No tool in this package automatically flashes or changes calculator firmware.
                     info=tar.gettarinfo(str(path),arcname='sheets47-0.1.0/'+name)
                     info.uid=info.gid=0;info.uname=info.gname='';info.mtime=0
                     with path.open('rb') as stream:tar.addfile(info,stream)
-    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-15 storage/menu repair; awaits DM32 retest','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
+    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-21 history/menu foundation; awaits DM32 trial','required_keymap':'DM32','required_keymap_id':'0x32334d44','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'source_archive_matches_program':True,'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
     print('Prepared',OUT.relative_to(ROOT),'and tracked validation evidence')
 
 

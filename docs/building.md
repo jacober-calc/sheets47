@@ -45,6 +45,24 @@ Compiler temporary directories are configured under each build directory.
 actual host filesystem across three application processes. Its append-only
 sample generations and logs stay under `build/host/`.
 
+## PG5Dock: local ARM binary execution
+
+The user authorizes ordinary use and modification of the separate
+`/home/jacober/Projects/PG5Dock` project for development. Its `AGENTS.md` records
+that authorization. Launch its GUI with `start.sh`, or test the actual built
+Sheets47 ARM binary from this repository:
+
+```sh
+python3 -B /home/jacober/Projects/PG5Dock/run.py dist/sheets47-0.1.0/sheets47.pg5 --headless --disk build/pg5dock-disk --keys F5 F4 --snapshot build/pg5dock-demo.pbm
+```
+
+This uses a separate virtual disk and executes the real program's ARM code and
+device adapter. It complements host tests. PG5Dock implements selected DMCP5
+services; it does not boot the original firmware or reproduce the complete
+hardware. Its guest heap, timing, sleep and menu results are simulator evidence,
+not hardware measurements. Stock QSPI-dependent DM32/C47 packages remain
+unsupported. Keep the explicit deletion-approval rule for tool/test output too.
+
 ## Portable ARM compiler
 
 SwissMicros' own DMCP5 SDK [README](https://github.com/swissmicros/DMCP5_SDK/blob/71a04c2bb2e694da99e62318c1dc1b2ee5b883b8/README)
@@ -79,9 +97,9 @@ This build explicitly requires the **DM32** system keymap (`0x32334d44`, ASCII
 `DM32`) in its program header, matching the native DM32 application. Packaging
 rejects a wildcard or another keymap. A DM42n build would need its own appropriate
 keymap requirement and validation; this artifact is prepared for the user's DM32.
-The [16 November header verification](validation/2026-11-16-dm32-header.json)
-records the binary hash and confirms only the keymap header word changed from
-the storage/menu repair build, apart from the loader digest.
+The historical [16 November header verification](validation/2026-11-16-dm32-header.json)
+identifies that earlier metadata-only build. Later onsheets increments have
+their own binary hash in the current validation record.
 The ARM flags follow the SDK's Thumb/ARMv7E-M, hard-float, FPv4-SP-D16 ABI.
 The project uses size optimization, section garbage collection, C++20,
 single-threaded Spreader, exceptions, and release assertions. The derived

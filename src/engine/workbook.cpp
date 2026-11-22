@@ -18,8 +18,14 @@ bool valid(Cell c) { return c.col < MaxCols && c.row < MaxRows; }
 bool contains(Area a, Cell c) {
     return c.row >= a.first.row && c.row <= a.last.row && c.col >= a.first.col && c.col <= a.last.col;
 }
-std::string ascii(const String& value) {
-    std::string out;
+size_t source_bytes(const std::vector<Record>& records) {
+    size_t bytes=records.capacity()*sizeof(Record);
+    for(const auto& record:records)bytes+=record.input.capacity()+1;
+    return bytes;
+}
+std::string ascii(const String& value,const char* prefix="") {
+    std::string out(prefix);
+    out.reserve(out.size()+value.storage_size());
     for (char32_t c : String::utf32_view(value)) out += c >= 32 && c <= 126 ? char(c) : '?';
     return out;
 }
@@ -105,15 +111,15 @@ void set_engine(Sheet& sheet, const Record& r) {
     }
 }
 std::string cell_source(const Sheet& sheet, Cell c) {
-    if (auto formula = sheet.getFormulaInfo(point(c))) return "=" + ascii(formula->text);
+    if (auto formula = sheet.getFormulaInfo(point(c))) return ascii(formula->text,"=");
     auto value = sheet.getValue(point(c));
     return applyVisitor([](const auto& v) -> std::string {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, Spreader::Scalar::Blank>) return {};
-        else if constexpr (std::is_same_v<T, String>) return "'" + ascii(v);
+        else if constexpr (std::is_same_v<T, String>) return ascii(v,"'");
         else if constexpr (std::is_same_v<T, Spreader::Number>) return ascii(v.toString());
         else if constexpr (std::is_same_v<T, bool>) return v ? "=TRUE" : "=FALSE";
-        else return "'" + ascii(toString(v));
+        else return ascii(toString(v),"'");
     }, value);
 }
 }
@@ -166,15 +172,74 @@ Workbook::~Workbook() = default;
 Workbook::Workbook(Workbook&&) noexcept = default;
 Workbook& Workbook::operator=(Workbook&&) noexcept = default;
 bool Workbook::fail(const char* message) { std::snprintf(error_, sizeof(error_), "%s", message); return false; }
-bool Workbook::commit(std::vector<Record> data) {
-    auto candidate = std::make_unique<Impl>(std::move(data));
+size_t Workbook::history_bytes() const {
+    size_t bytes=0;
+    for(size_t i=0;i<history_size_;++i)bytes+=source_bytes(history_[i].sources);
+    return bytes;
+}
+void Workbook::clear_history() noexcept {
+    for(auto& entry:history_)entry=HistoryEntry{};
+    history_size_=history_cursor_=0;
+}
+void Workbook::evict_oldest() noexcept {
+    for(size_t i=1;i<history_size_;++i)history_[i-1]=std::move(history_[i]);
+    history_[--history_size_]=HistoryEntry{};
+    --history_cursor_;
+}
+bool Workbook::publish(std::unique_ptr<Impl> candidate,bool reset_history) {
+    if(!reset_history&&candidate->sources==impl_->sources){error_[0]=0;return true;}
+    const size_t cost=source_bytes(impl_->sources);
+    if(source_bytes(candidate->sources)>HistoryBudget||(!reset_history&&cost>HistoryBudget))
+        return fail("Edit exceeds undo memory budget; worksheet unchanged");
+    // Everything that can allocate or calculate has succeeded. From here on,
+    // source vectors and revisions move without allocation; failure cannot
+    // discard a redo branch or evict an undo entry before the edit succeeds.
+    if(reset_history)clear_history();
+    else {
+        while(history_size_>history_cursor_)history_[--history_size_]=HistoryEntry{};
+        while(history_size_&&(history_size_==HistorySteps||history_bytes()+cost>HistoryBudget))evict_oldest();
+        auto& entry=history_[history_size_++];
+        entry.sources.swap(impl_->sources);entry.revision=revision_;
+        history_cursor_=history_size_;
+    }
     impl_.swap(candidate);
+    revision_=++next_revision_;
     error_[0] = 0;
     ++generation_;
     return true;
 }
+bool Workbook::commit(std::vector<Record> data,bool reset_history) {
+    if(!reset_history&&data==impl_->sources){error_[0]=0;return true;}
+    return publish(std::make_unique<Impl>(std::move(data)),reset_history);
+}
+bool Workbook::restore_history(bool forward) {
+    try {
+        if(forward?history_cursor_==history_size_:history_cursor_==0)
+            return fail(forward?"Nothing to redo":"Nothing to undo");
+        size_t index=forward?history_cursor_:history_cursor_-1;
+        auto candidate=std::make_unique<Impl>(history_[index].sources);
+        const size_t cost=source_bytes(impl_->sources);
+        if(cost>HistoryBudget)
+            return fail("Undo/redo exceeds history budget; worksheet unchanged");
+        // Retain the immediate opposite action even if a larger current state
+        // needs space: evict distant history only after reconstruction succeeds.
+        while(history_bytes()-source_bytes(history_[index].sources)+cost>HistoryBudget){
+            if(index){evict_oldest();--index;}
+            else history_[--history_size_]=HistoryEntry{};
+        }
+        auto& entry=history_[index];
+        entry.sources.swap(impl_->sources);
+        std::swap(revision_,entry.revision);
+        impl_.swap(candidate);
+        if(forward)++history_cursor_;else --history_cursor_;
+        ++generation_;error_[0]=0;return true;
+    }catch(const std::bad_alloc&){return fail("Memory full; history and worksheet unchanged");}
+     catch(const std::exception& e){return fail(e.what());}
+}
+bool Workbook::undo(){return restore_history(false);}
+bool Workbook::redo(){return restore_history(true);}
 bool Workbook::replace(const std::vector<Record>& data) {
-    try { return commit(data); }
+    try { return commit(data,true); }
     catch (const std::bad_alloc&) { return fail("Memory full; worksheet unchanged"); }
     catch (const std::exception& e) { return fail(e.what()); }
 }
@@ -245,8 +310,7 @@ bool Workbook::structural(Area area, Cell destination, int mode) {
         }
         candidate->sources=std::move(data);
         for (const auto& r : candidate->sources) validate(r);
-        impl_.swap(candidate);
-        ++generation_; error_[0]=0; return true;
+        return publish(std::move(candidate));
     } catch (const std::bad_alloc&) { return fail("Memory full; worksheet unchanged"); }
       catch (const std::exception& e) { return fail(e.what()); }
 }

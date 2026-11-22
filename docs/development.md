@@ -2,6 +2,13 @@
 
 ## Current stage: version 0.1.0
 
+On 21 November the user confirmed that the application works well on DM32 and
+the menu issue appears repaired, and authorized **onsheets** (core spreadsheet)
+completion before future **offsheets** (advanced tools). The
+[feature dependency roadmap](feature-roadmap.md) orders that work. The first
+increment adds bounded undo/redo, revision-based saved state, and shared menu
+page/action definitions. Existing section text below records the earlier stages.
+
 The user created `dev` and authorized a basic functional application with
 Spreader, the agreed graphical worksheet, `/SHEETS47` persistence, minimal LCD
 refresh, and battery-conscious idle behavior. See [building](building.md),

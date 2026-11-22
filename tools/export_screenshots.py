@@ -29,7 +29,7 @@ def convert(path,output,scale):
 
 if __name__=='__main__':
     target=ROOT/'docs/screenshots';target.mkdir(exist_ok=True)
-    for name in ['worksheet','range','editor']:
+    for name in ['worksheet','range','editor','history']:
         source=ROOT/'build/host'/f'{name}.pbm'
         convert(source,target/f'{name}-0.1.0.png',1)
         convert(source,target/f'{name}-0.1.0-3x.png',3)

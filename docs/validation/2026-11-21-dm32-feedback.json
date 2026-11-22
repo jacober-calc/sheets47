@@ -1,0 +1,13 @@
+{
+  "reported_date": "2026-11-21",
+  "device": "DM32",
+  "firmware": "not supplied",
+  "keymap": "not supplied",
+  "artifact_hash_confirmed_on_device": false,
+  "observations": {
+    "program": "working well",
+    "system_menu": "issue seems to have been repaired"
+  },
+  "qualification_limit": "User observation of the previous build, not validation of the new undo/redo foundation or an instrumented hardware qualification.",
+  "authorized_next_stage": "Complete core onsheets features first; retain GUI/menu extension points for future offsheets advanced features."
+}
