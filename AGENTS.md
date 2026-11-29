@@ -34,9 +34,12 @@
   `/home/jacober/Projects/github/pg5dock`. Follow managed sandbox permissions.
   This authorization does not replace the explicit deletion-approval rule.
 - Use PG5Dock to exercise the built ARM `.pg5` and device adapter, alongside
-  portable host tests. It is a DMCP5 compatibility bridge, not full firmware or
-  hardware emulation; its success and heap figures do not establish device
-  timing, power, USB, QSPI support or hardware memory measurements.
+  portable host tests. Its verified local profile executes selected original
+  DMCP5 ROM drawing/menu routines and maps matching QSPI resources; hardware I/O
+  remains bridged. It is not a full firmware cold boot or peripheral emulator.
+  Its success and heap figures do not establish device timing, power, physical
+  USB/QSPI behavior or hardware memory measurements. See
+  `docs/changes/2026-11-25-pg5dock-services.md` for tested scope.
 - Use `/home/jacober/Projects/Brainbox` as an authorized, read-only reference
   collection. Its inventory and findings are in `docs/research/brainbox.md`.
 - Do not make builds depend on Brainbox or copy entire resource trees into Git.
