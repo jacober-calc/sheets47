@@ -60,13 +60,20 @@ This uses a separate virtual disk and executes the real program's ARM code and
 device adapter. It complements host tests. PG5Dock implements selected DMCP5
 services; it does not boot the original firmware or reproduce the complete
 hardware. Its guest heap, timing, sleep and menu results are simulator evidence,
-not hardware measurements. Stock QSPI-dependent DM32/C47 packages remain
-unsupported. Keep the explicit deletion-approval rule for tool/test output too.
+not hardware measurements. Selected DM32/C47 packages reach startup with verified
+QSPI resources; complete workflows remain unqualified. Keep the explicit
+deletion-approval rule for tool/test output too.
 
-The current PG5Dock bridge accepts interface 3.17 and its verified ROM profile
-is DMCP5 3.56. It rejects the new interface 3.18 artifact before execution.
-The 3.58 USB menu therefore needs a future verified PG5Dock profile or a physical
-DM32 trial; the earlier 3.56 evidence does not validate this integration.
+PG5Dock now accepts interface 3.18 and has an exact-hash DMCP5 3.58 profile,
+alongside 3.56. It starts at the original DMCP menu, ready to load a `.pg5`.
+The current Sheets47 artifact passed native Setup/USB/System menu and return,
+serial-console toggle, simulated USB ownership, save/reopen and off/on checks.
+The installed GUI also passed DMCP → Sheets47 → USB → DMCP. This remains selected
+ROM execution with bridged I/O; physical DM32 trials are still required.
+
+The local `build/pg5dock-validation.json` report identifies the tested binary.
+Release preparation includes it only when it matches the current artifact;
+it does not require PG5Dock or private firmware inputs to build Sheets47.
 
 ## Portable ARM compiler
 

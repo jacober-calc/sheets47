@@ -1,7 +1,7 @@
 # sheets47 0.1.0 validation
 
-Recorded 28 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
-**Status: host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial.**
+Recorded 29 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+**Status: host-tested and cross-linked; DMCP5 3.58 menus qualified in PG5Dock; physical DM32 trial outstanding.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
 system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
@@ -109,10 +109,11 @@ reviewable in the dependency patch files; original license notices remain.
 
 ## Hardware work still required
 
-The current PG5Dock bridge accepts interface 3.17 with a verified DMCP5 3.56
-profile and rejects this interface 3.18 artifact before execution. Its earlier
-ROM/menu results do not qualify the new 3.58 USB menu. Host adapter stubs check
-menu selection and save/draft protection, not execution of the firmware menu.
+The matching ARM artifact passed native DMCP5 3.58 Setup/USB/System menus,
+console toggle, modeled USB transfer/eject, demo pixel comparison, save/reopen
+and simulated off/on in PG5Dock. The installed GUI also passed the DMCP
+load/return workflow. These are selected ROM routines with bridged I/O,
+not a full FreeRTOS/TinyUSB cold boot or physical hardware qualification.
 
 Use public sample workbooks with a recoverable calculator backup. Record each
 DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest

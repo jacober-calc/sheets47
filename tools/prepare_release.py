@@ -67,6 +67,24 @@ def main():
     host=json.loads((ROOT/'build/host/validation.json').read_text());asan=json.loads((ROOT/'build/host-sanitize/validation.json').read_text())
     roundtrip=json.loads((ROOT/'build/host/roundtrip.json').read_text())
     if roundtrip['status']!='passed' or roundtrip['host_binary_sha256']!=digest(ROOT/'build/host/sheets47-tests'):raise ValueError('Current real-filesystem roundtrip has not passed')
+    pg5dock={'status':'not executed','reason':'No matching local PG5Dock qualification report supplied'}
+    pg5dock_report=ROOT/'build/pg5dock-validation.json'
+    if pg5dock_report.exists():
+        pg5dock=json.loads(pg5dock_report.read_text())
+        if pg5dock.get('status')!='passed' or pg5dock.get('program_sha256')!=digest(binary):
+            raise ValueError('PG5Dock report does not qualify the current binary')
+    pg5dock_note=('The matching ARM artifact passed native DMCP5 3.58 Setup/USB/System menus,\n'
+                  'console toggle, modeled USB transfer/eject, demo pixel comparison, save/reopen\n'
+                  'and simulated off/on in PG5Dock. The installed GUI also passed the DMCP\n'
+                  'load/return workflow. These are selected ROM routines with bridged I/O,\n'
+                  'not a full FreeRTOS/TinyUSB cold boot or physical hardware qualification.'
+                  if pg5dock['status']=='passed' else
+                  'No matching PG5Dock qualification report was supplied for this artifact.\n'
+                  'Host adapter stubs check menu selection and save/draft protection, not\n'
+                  'execution of the firmware menu.')
+    status=('host-tested and cross-linked; DMCP5 3.58 menus qualified in PG5Dock; physical DM32 trial outstanding'
+            if pg5dock['status']=='passed' else
+            'host-tested and cross-linked; DMCP5 3.58 menus await PG5Dock and physical DM32 trials')
     stack=[]
     for path in (ROOT/'build/device').glob('*.su'):
         for line in path.read_text().splitlines():
@@ -74,7 +92,7 @@ def main():
             if len(parts)>=3 and parts[1].isdigit():stack.append({'bytes':int(parts[1]),'function':parts[0],'kind':parts[2]})
     stack.sort(key=lambda item:item['bytes'],reverse=True)
     record={
-        'date':'2026-11-28','program':'sheets47','version':'0.1.0','status':'host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial',
+        'date':'2026-11-29','program':'sheets47','version':'0.1.0','status':status,
         'prior_build_device_report':json.loads((ROOT/'docs/validation/2026-11-15-dm32-report.json').read_text()),
         'latest_prior_build_feedback':json.loads((ROOT/'docs/validation/2026-11-21-dm32-feedback.json').read_text()),
         'history_policy':{'max_retained_states':8,'accounted_source_budget_bytes':65536,'persistent':False,'target_heap_measured':False},
@@ -85,14 +103,14 @@ def main():
         'sections':sections,'builds':builds,'host':host,'sanitizers':asan,'host_filesystem_roundtrip':roundtrip,
         'largest_compiled_function_frame':stack[0] if stack else None,
         'target_heap':'not measured','target_stack_high_water':'not measured','hardware_timing_and_power':'not measured',
-        'pg5dock':{'status':'not executed','reason':'Current bridge implements interface 3.17 with a verified DMCP5 3.56 profile; this artifact requires interface 3.18'},
+        'pg5dock':pg5dock,
     }
     (ROOT/'docs/validation').mkdir(exist_ok=True)
     (ROOT/'docs/validation/0.1.0.json').write_text(json.dumps(record,indent=2)+'\n')
     summary=f'''# sheets47 0.1.0 validation
 
-Recorded 28 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
-**Status: host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial.**
+Recorded 29 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+**Status: {status}.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
 system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
@@ -200,10 +218,7 @@ reviewable in the dependency patch files; original license notices remain.
 
 ## Hardware work still required
 
-The current PG5Dock bridge accepts interface 3.17 with a verified DMCP5 3.56
-profile and rejects this interface 3.18 artifact before execution. Its earlier
-ROM/menu results do not qualify the new 3.58 USB menu. Host adapter stubs check
-menu selection and save/draft protection, not execution of the firmware menu.
+{pg5dock_note}
 
 Use public sample workbooks with a recoverable calculator backup. Record each
 DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
@@ -271,7 +286,7 @@ No tool in this package automatically flashes or changes calculator firmware.
                     info=tar.gettarinfo(str(path),arcname='sheets47-0.1.0/'+name)
                     info.uid=info.gid=0;info.uname=info.gname='';info.mtime=0
                     with path.open('rb') as stream:tar.addfile(info,stream)
-    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-28 DMCP5 3.58 USB menu and Setup event; awaits DM32 trial','required_keymap':'DM32','required_keymap_id':'0x32334d44','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'source_archive_matches_program':True,'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
+    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-29 '+status,'required_keymap':'DM32','required_keymap_id':'0x32334d44','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'source_archive_matches_program':True,'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
     print('Prepared',OUT.relative_to(ROOT),'and tracked validation evidence')
 
 

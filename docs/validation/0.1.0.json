@@ -1,8 +1,8 @@
 {
-  "date": "2026-11-28",
+  "date": "2026-11-29",
   "program": "sheets47",
   "version": "0.1.0",
-  "status": "host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial",
+  "status": "host-tested and cross-linked; DMCP5 3.58 menus qualified in PG5Dock; physical DM32 trial outstanding",
   "prior_build_device_report": {
     "reported_date": "2026-11-15",
     "device": "DM32",
@@ -40,8 +40,8 @@
     "persistent": false,
     "target_heap_measured": false
   },
-  "base_git_revision": "4b5195b9d02be009cc3d44ee76b4f5fa69fd6753",
-  "technical_source_set_sha256": "4801209e825b186cd610df7da70d2306ad52365a7e0b574f3ddf7aa77778f74a",
+  "base_git_revision": "92442fa703364799d71bf9c0f8bec7861eb4af92",
+  "technical_source_set_sha256": "64edf71e3e3c030e8e2517f66b534882ae7bf800b24f6f390b0c446268b59c9f",
   "source_sha256": {
     "src/README.md": "1e0a3dccebd98c583d5f28b8a0b00ae5df95e796187543505b846b4a4f403d36",
     "src/app/application.cpp": "dc7e753bc08c2fa34f6f628b09e6032aa62bd7b36c39cc8d4ffc17250be109ef",
@@ -75,7 +75,7 @@
     "tools/export_screenshots.py": "0499ee3056d51b758aa0b8c6fb52d48abaa3766c50a1d36da391a196b648de0e",
     "tools/host_viewer.py": "7bc9f00f5bfdbe46d28bc2dc7fd5d586210e57716cd2e4c1400a33eef2a212e3",
     "tools/package_pg5.py": "0daf8852991d4b211b6b288a4081153f26d38e36c40eaeb64a20ad1a893a2a5f",
-    "tools/prepare_release.py": "2d8d1bdd36685078e05e447e7172c0bfc1cc17a7ba62d028bc11cfdc0dc16dea",
+    "tools/prepare_release.py": "308006f1105302510006de935a376edbed1bc64d749e95edc4d49387d193f743",
     "tools/render_decision_report.py": "75ba4ec8c7d433b19fddb94888ddcbf337b7bcc202b35cc60fdd40f9c3101d1a",
     "tools/render_worksheet_concept.py": "00a31a1ca6ed661e2679058b3f85387cd1b94c528179bcb1da893a30155988f5",
     "tools/setup_arm.py": "d9200887d8304976d1d8607067aaa1d58eaf75338f12db2cb41e336af0f16291",
@@ -498,7 +498,37 @@
   "target_stack_high_water": "not measured",
   "hardware_timing_and_power": "not measured",
   "pg5dock": {
-    "status": "not executed",
-    "reason": "Current bridge implements interface 3.17 with a verified DMCP5 3.56 profile; this artifact requires interface 3.18"
+    "date": "2026-11-29",
+    "status": "passed",
+    "program_sha256": "4d6b58e457a62e17c72f29e6dd66145dd73861d75175918f9956e3e735425b61",
+    "interface": "3.18",
+    "firmware_version": "3.58",
+    "firmware_sha256": "53d92a74bede0fb9305096d4ebe1b2b62b4ea7cb4c0685ccee91d118d4c6caed",
+    "pg5dock_test_cases": 36,
+    "skipped": 0,
+    "native_menu_scope": [
+      "Setup",
+      "USB menu and console toggle",
+      "Settings",
+      "System and return to DMCP"
+    ],
+    "application_scope": [
+      "demo matches host pixels",
+      "18.50 -> edit -> 23.50 -> save/reopen",
+      "simulated off/on",
+      "exclusive USB ownership and desktop transfer/eject"
+    ],
+    "installed_gui_passed": true,
+    "gui_stages": [
+      "dmcp-ready",
+      "sheets-loaded",
+      "setup",
+      "usb-menu",
+      "serial-enabled",
+      "dmcp-returned"
+    ],
+    "source_evidence": "/home/jacober/Projects/PG5Dock/docs/validation.json",
+    "source_evidence_sha256": "673b3c3776f57b56b90648af3676930173f9179ea98296a8fce55525a444c2a8",
+    "limits": "Selected original ROM routines with bridged I/O and synthetic RAM; no FreeRTOS/TinyUSB cold boot, physical USB or hardware power qualification"
   }
 }
