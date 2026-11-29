@@ -18,7 +18,7 @@ is prepared for DM32. The change does not replace the device's installed keymap.
 
 Use the supported DMCP5 program-loading procedure after backing up the device
 and retaining the normal calculator program and a known restoration procedure.
-Check that the installed firmware satisfies interface 3.17. No tool in this
+This build requires DMCP5 3.58 or later (interface 3.18). No tool in this
 repository uploads software or changes calculator firmware automatically.
 This guide intentionally does not instruct users to bypass loader warnings.
 
@@ -128,9 +128,11 @@ draft. Cursor-only activity does not trigger an automatic disk write.
 The app sleeps while idle and refreshes only changed LCD rows after user-visible
 changes, with a full restoration on wake or return from a platform menu.
 
-FILE → SETUP or SHIFT+0 opens the platform settings path after attempting to save
-dirty work. If saving fails, CONTINUE opens settings without saving; CANCEL
-returns to the worksheet. SETUP/USB can reset the app, so continuing can lose
+FILE → SETUP, SHIFT+0, or the firmware Setup event opens the platform settings
+path after attempting to save dirty work. The USB entry opens DMCP5's USB menu,
+including USB disk access and serial-console controls. System and DMCP menus
+are supplied by the installed firmware. If saving fails, CONTINUE opens settings
+without saving; CANCEL returns to the worksheet. SETUP/USB can reset the app, so continuing can lose
 unsaved data. Finish or cancel an edit first. All file handles are closed before
 USB disk or system menus; no background writes occur while those menus run.
 Write access is enabled only for directory creation and file writes, then the
@@ -143,7 +145,7 @@ A clean-reset startup skips automatic loading and lets FILE → OPEN restore wor
 The initial DM32 user test confirmed the worksheet/demo but found storage/menu
 failures; the [repair notes](changes/0.1.0-storage-menu-fix.md) describe the fix.
 On 21 November the user reported that the application works well and the menu
-problem appears repaired. The new undo/redo increment still needs its own DM32
-trial. Physical power, USB, keymap, and filesystem behavior must
-still be verified on each device/firmware combination. Battery savings are a design goal
+problem appears repaired. The undo/redo increment and DMCP5 3.58 menu integration
+still need their own DM32 trial. Physical power, USB, keymap, and filesystem
+behavior must still be verified on each device/firmware combination. Battery savings are a design goal
 supported by sleep/refresh behavior, not a measured battery-life claim.

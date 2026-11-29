@@ -7,7 +7,7 @@
 
 namespace sheets47 {
 enum class Key { None, Unmapped, Up, Down, Left, Right, Enter, Backspace, Exit, Shift, Digit, Character,
-    Add, Subtract, Multiply, Divide, Dot, Sign, Exponent, F1, F2, F3, F4, F5, F6 };
+    Add, Subtract, Multiply, Divide, Dot, Sign, Exponent, F1, F2, F3, F4, F5, F6, Setup };
 struct Event { Key key = Key::None; char character = 0; };
 enum class Mode { Worksheet, Editor, Reference, Functions, Alphabet, GoTo, Help, Info, Confirm };
 class Application {

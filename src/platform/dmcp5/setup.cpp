@@ -3,7 +3,7 @@
 #include "sdk.hpp"
 namespace sheets47::dmcp5 {
 namespace {
-const uint8_t settings_items[]={MI_BASE_SETUP,MI_MSC,MI_SYSTEM_ENTER,MI_PGM_INFO,MI_EXIT,0};
+const uint8_t settings_items[]={MI_BASE_SETUP,MI_USB_MENU,MI_SYSTEM_ENTER,MI_PGM_INFO,MI_EXIT,0};
 const smenu_t settings_menu={"sheets47 0.1.0",settings_items,nullptr,nullptr};
 }
 bool open_setup(Application& app) {

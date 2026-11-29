@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/swissmicros/DMCP5_SDK",
-  "revision": "71a04c2bb2e694da99e62318c1dc1b2ee5b883b8",
-  "archive_url": "https://codeload.github.com/swissmicros/DMCP5_SDK/tar.gz/71a04c2bb2e694da99e62318c1dc1b2ee5b883b8",
-  "archive_sha256": "d8d2c072b310c329e7f9434ba90f1c9a5e8c072adb3f197544bd86855c5061fa",
+  "revision": "dcd708bc7299b60efecb224238973de1aa0085ec",
+  "archive_url": "https://codeload.github.com/swissmicros/DMCP5_SDK/tar.gz/dcd708bc7299b60efecb224238973de1aa0085ec",
+  "archive_sha256": "a77364b22c2aefcd3b4aad8653d985ef58537301ab411cbed055064c59c53db6",
   "files": [
     {
       "path": "LICENSE",
@@ -10,7 +10,7 @@
     },
     {
       "path": "dmcp/dmcp.h",
-      "sha256": "2f52a6b0fce308c3a5c9c6119c0359aaa6c28379f19ca50c4ec64de555a6681d"
+      "sha256": "44811d641a29c5ab6a33fb539e8dd7ba705413036dfbb8281ce04a8266bdc704"
     },
     {
       "path": "dmcp/ff_ifc.h",
@@ -18,7 +18,7 @@
     },
     {
       "path": "dmcp/lft_ifc.h",
-      "sha256": "62aafa8844c6c971aabc4dbe1cf1762a99a401af911cf7bd591abb2f08b04bf6"
+      "sha256": "daa6f48ee15077905fe2c10b6eec809b6f9c99e2e22cb38ffd44139c0fedd901"
     },
     {
       "path": "dmcp/qrcode.h",

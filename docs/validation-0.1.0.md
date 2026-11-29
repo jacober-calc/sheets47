@@ -1,7 +1,7 @@
 # sheets47 0.1.0 validation
 
-Recorded 21 November 2026. Version 0.1.0 on `dev`, including the undo/redo foundation.
-**Status: host-tested and cross-linked; new undo/redo and menu pages await DM32 trial.**
+Recorded 28 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+**Status: host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
 system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
@@ -16,11 +16,11 @@ and its downstream dependencies.
 ## Artifact and platform
 
 - Program: `sheets47`; metadata version `0.1.0`.
-- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 455,884 bytes.
-- SHA-256: `f14484d019bbc5534d7881503bf19756b8317b80078d3a42a854d824e609abae`.
-- DMCP5 interface requirement: 3.17, from the pinned official SDK 3.57.
+- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 455,900 bytes.
+- SHA-256: `4d6b58e457a62e17c72f29e6dd66145dd73861d75175918f9956e3e735425b61`.
+- DMCP5 interface requirement: 3.18, from the pinned official SDK 3.58.
 - Required system keymap: DM32 (`0x32334d44`); the previous wildcard is removed.
-- No QSPI payload, custom USB stack, serial console, or firmware update.
+- No QSPI payload or firmware update; USB and serial-console services are supplied by DMCP5.
 - ARM compiler: arm-none-eabi-g++ (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623.
 - Host compiler: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0.
 - Exact dependency revisions, original checksums and seven Spreader/one helper
@@ -30,7 +30,7 @@ and its downstream dependencies.
 
 | Item | Bytes | What this proves |
 | --- | ---: | --- |
-| Flash image before loader digest | 455,864 / 1,048,576 | Fits the selected SDK program region |
+| Flash image before loader digest | 455,880 / 1,048,576 | Fits the selected SDK program region |
 | `.data` | 984 | Initialized application RAM section |
 | `.bss` | 1,296 | Zero-initialized application RAM section |
 | `.data + .bss` | 2,280 / 8,192 | Fits the selected static RAM region |
@@ -44,12 +44,12 @@ The INFO screen exposes current target free/largest heap for future trials.
 
 ## Host evidence
 
-- 2925 checks passed with the actual patched Spreader backend.
+- 3054 checks passed with the actual patched Spreader backend.
 - 72 successive C++ allocation failure points and
   92 project `malloc`/`realloc` failure points
   passed for candidate cell edits, preserving old contents and continued use.
 - AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer passed the
-  same 2925 checks. The sanitizer run required execution outside the
+  same 3054 checks. The sanitizer run required execution outside the
   sandbox because LeakSanitizer cannot inspect its threads under tracing.
 - Formula results, dependency updates, invalid syntax, division errors, cycles,
   relative/absolute references, captured clipboard contents, insert/delete/fill,
@@ -75,15 +75,16 @@ The INFO screen exposes current target free/largest heap for future trials.
   with stub firmware services: write-protected idle state, directory creation,
   scoped write enable, open/write/close failures and exact protection restore,
   device-adapter save/load, FILE/SAVE, SHIFT+0 with/without release, FILE/SETUP,
-  failed-save continue/cancel, and successful retry. Menu entry checks that no
+  firmware Setup event, USB-menu availability, failed-save continue/cancel,
+  draft preservation, and successful retry. Menu entry checks that no
   file is open and write permission is restored. Unmapped presses clear SHIFT.
   These are adapter regression tests, not physical firmware or key-scan tests.
 - A separate three-process test uses the real host filesystem: save the sample
   total 18.50, reopen and edit quantity B2 to obtain 23.50, save again, then
   reopen in another process and recover 23.50. This verifies the host FilePort,
   not the device filesystem.
-- The complete normal host suite took 76.79 ms in this run;
-  the sanitizer run took 816.30 ms. These are test-suite times,
+- The complete normal host suite took 71.25 ms in this run;
+  the sanitizer run took 810.64 ms. These are test-suite times,
   not calculator response measurements or benchmark guarantees.
 - Instrumented host C++ peak live allocation: 266,020
   bytes across the suite. This excludes direct libc allocations, renderer memory
@@ -107,6 +108,11 @@ exposed functions are tested. All changes and before/after fingerprints are
 reviewable in the dependency patch files; original license notices remain.
 
 ## Hardware work still required
+
+The current PG5Dock bridge accepts interface 3.17 with a verified DMCP5 3.56
+profile and rejects this interface 3.18 artifact before execution. Its earlier
+ROM/menu results do not qualify the new 3.58 USB menu. Host adapter stubs check
+menu selection and save/draft protection, not execution of the firmware menu.
 
 Use public sample workbooks with a recoverable calculator backup. Record each
 DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest

@@ -1,8 +1,8 @@
 # dmcp5 upstream snapshot
 
 Source: https://github.com/swissmicros/DMCP5_SDK
-Revision: `71a04c2bb2e694da99e62318c1dc1b2ee5b883b8`
-Archive SHA-256: `d8d2c072b310c329e7f9434ba90f1c9a5e8c072adb3f197544bd86855c5061fa`
+Revision: `dcd708bc7299b60efecb224238973de1aa0085ec`
+Archive SHA-256: `a77364b22c2aefcd3b4aad8653d985ef58537301ab411cbed055064c59c53db6`
 
 Exact imported files and original checksums are in SNAPSHOT.json. Selection is
 defined by ../sources.lock.json and tools/vendor_sources.py. Tests, wrappers,

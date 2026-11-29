@@ -106,7 +106,7 @@ bool Application::handle(Event event){
         if(event.key==Key::Shift){shifted=!shifted;return true;}
         bool shifted_event=shifted;shifted=false;
         if(event.key==Key::Unmapped){notify("Key has no worksheet action; FILE > SETUP");return true;}
-        if(shifted_event&&event.key==Key::Digit&&event.character=='0'){setup_request_=true;return true;}
+        if(event.key==Key::Setup||(shifted_event&&event.key==Key::Digit&&event.character=='0')){setup_request_=true;return true;}
         if(mode==Mode::Confirm){
             if(event.key==Key::F1){auto action=pending_;pending_=Pending::None;mode=Mode::Worksheet;execute(action);}
             else if(event.key==Key::Exit||event.key==Key::F6){pending_=Pending::None;mode=Mode::Worksheet;notify("Cancelled");}

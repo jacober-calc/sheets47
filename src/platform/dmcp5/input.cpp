@@ -8,6 +8,7 @@ Event decode_key(int key) {
     static constexpr int digits[]={KEY_0,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9};
     for(unsigned i=0;i<10;++i)if(key==digits[i])return {Key::Digit,char('0'+i)};
     switch(key){
+        case KEY_SETUP_MENU:return {Key::Setup};
         case KEY_UP:return {Key::Up};case KEY_DOWN:return {Key::Down};
         case KEY_SWAP:return {Key::Left};case KEY_RDN:return {Key::Right};
         case KEY_ENTER:return {Key::Enter};case KEY_BSP:return {Key::Backspace};case KEY_EXIT:return {Key::Exit};

@@ -63,9 +63,14 @@ hardware. Its guest heap, timing, sleep and menu results are simulator evidence,
 not hardware measurements. Stock QSPI-dependent DM32/C47 packages remain
 unsupported. Keep the explicit deletion-approval rule for tool/test output too.
 
+The current PG5Dock bridge accepts interface 3.17 and its verified ROM profile
+is DMCP5 3.56. It rejects the new interface 3.18 artifact before execution.
+The 3.58 USB menu therefore needs a future verified PG5Dock profile or a physical
+DM32 trial; the earlier 3.56 evidence does not validate this integration.
+
 ## Portable ARM compiler
 
-SwissMicros' own DMCP5 SDK [README](https://github.com/swissmicros/DMCP5_SDK/blob/71a04c2bb2e694da99e62318c1dc1b2ee5b883b8/README)
+SwissMicros' own DMCP5 SDK [README](https://github.com/swissmicros/DMCP5_SDK/blob/dcd708bc7299b60efecb224238973de1aa0085ec/README)
 directs developers to obtain the compiler from Arm. The SDK does not bundle one.
 Spreader requires a newer C++ implementation than its GCC 10.3 example.
 The approved local installation is Arm GNU Toolchain 14.3.rel1 for Linux x86_64,
@@ -93,6 +98,10 @@ python3 -B tools/build.py device --jobs 2
 Output: `build/device/sheets47.elf`, raw image, link map, compiler stack-use
 reports, per-source logs, `compile_commands.json`, `build.json`, and the packaged
 `dist/sheets47-0.1.0/sheets47.pg5`. Program identity is lowercase `sheets47`.
+The pinned SDK is DMCP5 3.58, revision
+`dcd708bc7299b60efecb224238973de1aa0085ec`; this build requires interface 3.18.
+Older firmware must be updated before loading this build. Setup opens the
+firmware-owned USB menu for disk access and serial-console controls.
 This build explicitly requires the **DM32** system keymap (`0x32334d44`, ASCII
 `DM32`) in its program header, matching the native DM32 application. Packaging
 rejects a wildcard or another keymap. A DM42n build would need its own appropriate

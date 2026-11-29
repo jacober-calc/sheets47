@@ -49,7 +49,7 @@ def main():
     binary=OUT/'sheets47.pg5';data=binary.read_bytes()
     if len(data)<84 or hashlib.sha1(data[:-20]).digest()!=data[-20:]:raise ValueError('PG5 integrity failed')
     magic,size,entry,cnr,version,qsize,qcrc=struct.unpack_from('<7I',data)
-    if magic!=0xd377c0de or size!=len(data)-20 or cnr!=3 or version!=17 or qsize or qcrc:raise ValueError('Unexpected PG5 requirements')
+    if magic!=0xd377c0de or size!=len(data)-20 or cnr!=3 or version!=18 or qsize or qcrc:raise ValueError('Unexpected PG5 requirements')
     if not (entry&1 and 0x080a0000<=entry-1<0x080a0000+size):raise ValueError('Invalid program entry')
     if data[28:44].split(b'\0')[0]!=b'sheets47' or data[44:60].split(b'\0')[0]!=b'0.1.0':raise ValueError('Program identity mismatch')
     if struct.unpack_from('<I',data,60)[0]!=0x32334d44:raise ValueError('Program must require the DM32 system keymap')
@@ -74,7 +74,7 @@ def main():
             if len(parts)>=3 and parts[1].isdigit():stack.append({'bytes':int(parts[1]),'function':parts[0],'kind':parts[2]})
     stack.sort(key=lambda item:item['bytes'],reverse=True)
     record={
-        'date':'2026-11-21','program':'sheets47','version':'0.1.0','status':'host-tested and cross-linked; history/menu foundation awaits DM32 trial',
+        'date':'2026-11-28','program':'sheets47','version':'0.1.0','status':'host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial',
         'prior_build_device_report':json.loads((ROOT/'docs/validation/2026-11-15-dm32-report.json').read_text()),
         'latest_prior_build_feedback':json.loads((ROOT/'docs/validation/2026-11-21-dm32-feedback.json').read_text()),
         'history_policy':{'max_retained_states':8,'accounted_source_budget_bytes':65536,'persistent':False,'target_heap_measured':False},
@@ -85,13 +85,14 @@ def main():
         'sections':sections,'builds':builds,'host':host,'sanitizers':asan,'host_filesystem_roundtrip':roundtrip,
         'largest_compiled_function_frame':stack[0] if stack else None,
         'target_heap':'not measured','target_stack_high_water':'not measured','hardware_timing_and_power':'not measured',
+        'pg5dock':{'status':'not executed','reason':'Current bridge implements interface 3.17 with a verified DMCP5 3.56 profile; this artifact requires interface 3.18'},
     }
     (ROOT/'docs/validation').mkdir(exist_ok=True)
     (ROOT/'docs/validation/0.1.0.json').write_text(json.dumps(record,indent=2)+'\n')
     summary=f'''# sheets47 0.1.0 validation
 
-Recorded 21 November 2026. Version 0.1.0 on `dev`, including the undo/redo foundation.
-**Status: host-tested and cross-linked; new undo/redo and menu pages await DM32 trial.**
+Recorded 28 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+**Status: host-tested and cross-linked; DMCP5 3.58 USB menu and Setup event await DM32 trial.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
 system-menu access failed. The [repair notes](changes/0.1.0-storage-menu-fix.md)
@@ -108,9 +109,9 @@ and its downstream dependencies.
 - Program: `sheets47`; metadata version `0.1.0`.
 - Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, {len(data):,} bytes.
 - SHA-256: `{digest(binary)}`.
-- DMCP5 interface requirement: {cnr}.{version}, from the pinned official SDK 3.57.
+- DMCP5 interface requirement: {cnr}.{version}, from the pinned official SDK 3.58.
 - Required system keymap: DM32 (`0x32334d44`); the previous wildcard is removed.
-- No QSPI payload, custom USB stack, serial console, or firmware update.
+- No QSPI payload or firmware update; USB and serial-console services are supplied by DMCP5.
 - ARM compiler: {builds['device']['compiler']}.
 - Host compiler: {builds['host']['compiler']}.
 - Exact dependency revisions, original checksums and seven Spreader/one helper
@@ -165,7 +166,8 @@ The INFO screen exposes current target free/largest heap for future trials.
   with stub firmware services: write-protected idle state, directory creation,
   scoped write enable, open/write/close failures and exact protection restore,
   device-adapter save/load, FILE/SAVE, SHIFT+0 with/without release, FILE/SETUP,
-  failed-save continue/cancel, and successful retry. Menu entry checks that no
+  firmware Setup event, USB-menu availability, failed-save continue/cancel,
+  draft preservation, and successful retry. Menu entry checks that no
   file is open and write permission is restored. Unmapped presses clear SHIFT.
   These are adapter regression tests, not physical firmware or key-scan tests.
 - A separate three-process test uses the real host filesystem: save the sample
@@ -198,6 +200,11 @@ reviewable in the dependency patch files; original license notices remain.
 
 ## Hardware work still required
 
+The current PG5Dock bridge accepts interface 3.17 with a verified DMCP5 3.56
+profile and rejects this interface 3.18 artifact before execution. Its earlier
+ROM/menu results do not qualify the new 3.58 USB menu. Host adapter stubs check
+menu selection and save/draft protection, not execution of the firmware menu.
+
 Use public sample workbooks with a recoverable calculator backup. Record each
 DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
 heap, actual stack high-water, load/edit/save timing, and observed outcomes.
@@ -228,9 +235,9 @@ See [the user guide](user-guide.md), [build instructions](building.md),
     (OUT/'USER-GUIDE.md').write_text(package_document((ROOT/'docs/user-guide.md').read_text()))
     (OUT/'README.md').write_text('''# sheets47 0.1.0 review package
 
-`sheets47.pg5` is the standalone DMCP5 application. Interface 3.17 is required.
+`sheets47.pg5` is the standalone DMCP5 application. DMCP5 3.58 or later (interface 3.18) is required.
 The program header requires the DM32 system keymap (`0x32334d44`).
-This undo/redo and menu foundation is host-tested and cross-linked,
+This DMCP5 3.58 USB-menu and Setup-event build is host-tested and cross-linked,
 awaiting its own DM32 trial. Version remains 0.1.0.
 
 - [User guide](docs/user-guide.md)
@@ -264,7 +271,7 @@ No tool in this package automatically flashes or changes calculator firmware.
                     info=tar.gettarinfo(str(path),arcname='sheets47-0.1.0/'+name)
                     info.uid=info.gid=0;info.uname=info.gname='';info.mtime=0
                     with path.open('rb') as stream:tar.addfile(info,stream)
-    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-21 history/menu foundation; awaits DM32 trial','required_keymap':'DM32','required_keymap_id':'0x32334d44','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'source_archive_matches_program':True,'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
+    (OUT/'release.json').write_text(json.dumps({'program':'sheets47','version':'0.1.0','build_note':'2026-11-28 DMCP5 3.58 USB menu and Setup event; awaits DM32 trial','required_keymap':'DM32','required_keymap_id':'0x32334d44','hardware_tested':False,'program_sha256':digest(binary),'source_archive_sha256':digest(archive),'source_archive_matches_program':True,'technical_source_set_sha256':technical_source_hash},indent=2)+'\n')
     print('Prepared',OUT.relative_to(ROOT),'and tracked validation evidence')
 
 

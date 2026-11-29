@@ -88,7 +88,7 @@ int handle_menu(const smenu_t* menu,int action,int){
     require(fw.opened==nullptr&&fw.write_enabled==0,"menu/USB entry has no handle or write permission");
     require(action==MENU_RESET,"menu starts at its root");
     bool usb=false,system=false;
-    for(const uint8_t* item=menu->items;*item;++item){usb|=*item==MI_MSC;system|=*item==MI_SYSTEM_ENTER;}
+    for(const uint8_t* item=menu->items;*item;++item){usb|=*item==MI_USB_MENU;system|=*item==MI_SYSTEM_ENTER;}
     require(usb&&system,"DMCP system and USB paths are offered");return 0;
 }
 void wait_for_key_release(int timeout){++fw.release_waits;require(timeout==-1,"menu waits for triggering key release");}
@@ -158,6 +158,28 @@ unsigned dmcp5_tests(){
     shifted_zero(app);require(!dmcp5::open_setup(app),"next setup tries save again rather than retaining bypass");press(app,KEY_F6);
     fw.ready=true;require(app.save()&&!app.dirty(),"save works after disk becomes available");
     require(reader.load(restored,view)==LoadResult::Loaded&&restored.display({5,3})=="23.50","latest device save reopens edited result");
+    require(dmcp5::decode_key(KEY_SETUP_MENU).key==Key::Setup,"firmware Setup event decodes independently of SHIFT/zero");
+    writes=fw.writes;press(app,KEY_SHIFT);press(app,KEY_SETUP_MENU);
+    require(!app.shifted&&app.take_setup_request(),"firmware Setup event consumes SHIFT and requests setup");
+    require(dmcp5::open_setup(app)&&fw.writes==writes,"clean firmware Setup event opens menu without a write");
+    require(app.workbook.set({9,0},"SETUP EVENT"),"dirty fixture for firmware Setup event");
+    press(app,KEY_SETUP_MENU);require(app.take_setup_request(),"dirty firmware Setup event requests setup");
+    require(dmcp5::open_setup(app)&&!app.dirty(),"firmware Setup event saves before opening menu");
+    require(reader.load(restored,view)==LoadResult::Loaded&&restored.input({9,0})=="SETUP EVENT","firmware Setup event persists current worksheet");
+    require(app.workbook.set({9,0},"UNSAVED SETUP EVENT"),"failed-save fixture for firmware Setup event");
+    fw.ready=false;menus=fw.menu_calls;press(app,KEY_SETUP_MENU);
+    require(app.take_setup_request()&&!dmcp5::open_setup(app)&&app.mode==Mode::Confirm,"firmware Setup event warns when save fails");
+    require(fw.menu_calls==menus,"failed firmware Setup save waits for explicit confirmation");
+    press(app,KEY_F6);require(app.mode==Mode::Worksheet&&app.dirty()&&app.workbook.input({9,0})=="UNSAVED SETUP EVENT","cancel firmware Setup retains unsaved worksheet");
+    press(app,KEY_SETUP_MENU);require(app.take_setup_request()&&!dmcp5::open_setup(app),"firmware Setup retries save after cancellation");
+    press(app,KEY_F1);require(app.take_setup_request()&&dmcp5::open_setup(app)&&fw.menu_calls==menus+1,"firmware Setup can continue unsaved into system menu");
+    require(app.dirty()&&std::strstr(app.status,"UNSAVED"),"firmware Setup return reports retained unsaved data");
+    fw.ready=true;require(app.save(),"save firmware Setup fixture after storage recovery");
+    press(app,KEY_F1);press(app,KEY_7);auto draft=app.editor;
+    writes=fw.writes;menus=fw.menu_calls;press(app,KEY_SETUP_MENU);
+    require(app.take_setup_request()&&!dmcp5::open_setup(app)&&app.editing()&&app.editor==draft,"firmware Setup preserves draft without opening menu");
+    require(fw.menu_calls==menus&&fw.writes==writes,"blocked draft Setup performs no menu entry or disk write");
+    press(app,KEY_EXIT);
     press(app,KEY_F1);require(app.editing(),"draft fixture");shifted_zero(app);
     require(!dmcp5::open_setup(app)&&app.editing(),"setup preserves draft and requests finish/cancel");press(app,KEY_EXIT);
     press(app,KEY_SHIFT);press(app,0);press(app,KEY_DOUBLE_RELEASE);
@@ -169,6 +191,6 @@ unsigned dmcp5_tests(){
         auto event=dmcp5::decode_key(digit_codes[i]);
         require(event.key==Key::Digit&&event.character=='0'+i,"SDK digit mapping retained");
     }
-    std::printf("PASS %u DMCP5 adapter checks: protected writes, save/load, SHIFT+0, FILE/SETUP, failed-save escape\n",checks);
+    std::printf("PASS %u DMCP5 adapter checks: protected writes, save/load, SHIFT+0, firmware Setup, USB menu, failed-save escape\n",checks);
     return checks;
 }
