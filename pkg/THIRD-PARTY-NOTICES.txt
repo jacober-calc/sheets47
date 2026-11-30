@@ -1,0 +1,54 @@
+SHEETS47 0.1.0 - COPYRIGHT AND THIRD-PARTY NOTICES
+================================================
+
+Copyright (c) 2026 Eric James. Original application code,
+graphics, and documentation are MIT licensed; see LICENSE.txt.
+Incorporated components retain their respective terms:
+
+Spreader - Eugene Gershnik, 2022; BSD-3-Clause.
+  licenses/spreader.txt
+Ryu & Ryu Printf adaptations - Ulf Adams, 2018;
+  Boost Software License 1.0, as selected by Spreader.
+The Map Macro - William Swanson, 2012; public-domain dedication.
+  licenses/spreader-acknowledgments.txt (both notices, complete)
+sys_string - Eugene Gershnik, 2020-2023; BSD-3-Clause.
+  licenses/sys_string.txt
+UTF-8 decoder portions - Bjoern Hoehrmann, 2008-2010; MIT.
+  licenses/sys_string-additional.txt (original notices)
+intrusive_shared_ptr - Eugene Gershnik, 2004 and 2023; MIT.
+  licenses/intrusive_shared_ptr.txt
+  licenses/intrusive_shared_ptr-additional.txt
+DMCP5 SDK - SwissMicros, 2015-2025; BSD-3-Clause and NOMAS.
+  licenses/dmcp5.txt
+QR interface header retained with the SDK - Richard Moore and
+  Project Nayuki, 2017; MIT. No QR feature is supplied by Sheets47.
+  licenses/dmcp5-qr-interface.txt
+Generated Bison parser skeleton - Free Software Foundation;
+  GPL-3.0-or-later with the Bison parser exception.
+  licenses/bison-parser-notice.txt
+  GPL text is also included in licenses/arm-runtime.txt.
+Selected GCC/libstdc++/libgcc/newlib runtime portions - their
+  respective authors; runtime exceptions and individual terms.
+  licenses/arm-runtime.txt
+Document font subsets in the PDF guide - Liberation Sans:
+  Google/Red Hat, SIL Open Font License 1.1. DejaVu Sans Mono:
+  Bitstream Vera permission notice; DejaVu changes public domain.
+  licenses/document-fonts.txt
+
+The complete supplied runtime notice bundle includes terms for
+components beyond the selected portions in this application.
+Its inclusion does not mean that every listed component is
+incorporated into Sheets47. The parser and runtime exceptions
+are retained; independently written material retains its license.
+
+Source revisions, original notices, and local patch records are
+available in the project source distribution at:
+https://github.com/jacober-calc/sheets47
+
+Screenshots reproduce the original application display. Release
+layouts are original Sheets47 material. No calculator firmware,
+manufacturer artwork, or calculator font package is included.
+
+Sheets47 is independent and is not manufacturer supported.
+SwissMicros and DM32 identify their respective products/owners.
+The original SDK NOMAS statement is included without alteration.

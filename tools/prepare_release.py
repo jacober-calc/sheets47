@@ -300,6 +300,15 @@ No tool in this package automatically flashes or changes calculator firmware.
     notices=OUT/'licenses';notices.mkdir(exist_ok=True)
     for component,filename in [('spreader','LICENSE'),('sys_string','LICENSE'),('intrusive_shared_ptr','LICENSE.txt'),('dmcp5','LICENSE'),('arm-runtime','LICENSES.txt')]:
         (notices/(component+'.txt')).write_bytes((ROOT/'third_party'/component/filename).read_bytes())
+    for source,name in [('Acknowledgments.md','spreader-acknowledgments.txt'),('PARSER-NOTICE.txt','bison-parser-notice.txt')]:
+        (notices/name).write_bytes((ROOT/'third_party/spreader'/source).read_bytes())
+    for component,source,name in [('sys_string','ADDITIONAL-NOTICES.txt','sys_string-additional.txt'),
+                                  ('intrusive_shared_ptr','ADDITIONAL-NOTICES.txt','intrusive_shared_ptr-additional.txt'),
+                                  ('dmcp5','QR-NOTICE.txt','dmcp5-qr-interface.txt')]:
+        (notices/name).write_bytes((ROOT/'third_party'/component/source).read_bytes())
+    (notices/'document-fonts.txt').write_bytes((ROOT/'third_party/document-fonts/LICENSES.txt').read_bytes())
+    # User-facing files are ready before taking the complete source snapshot.
+    subprocess.run(['python3','-B','tools/package_release.py'],cwd=ROOT,check=True)
     # Git's tracked + ordinary untracked set excludes .local, build, dist and
     # private resources according to .gitignore. Refuse symlinks/unsafe paths.
     entries=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')

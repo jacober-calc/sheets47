@@ -1,0 +1,367 @@
+SHEETS47 0.1.0 - FUNCTION REFERENCE
+============================================================
+
+107 function names in eight categories; compatibility aliases
+are included in the count. Open FORM, FUNC, select a category,
+then a function. ENTER inserts the name and parentheses.
+
+Use commas between arguments and double quotes around text.
+In signatures, [argument] is optional; ... means more arguments.
+Do not type the brackets or ellipsis. Names ignore letter case.
+
+Angles use radians; RADIANS and DEGREES convert explicitly.
+ATAN2(x,y) uses spreadsheet x,y argument order. LOG defaults
+to base 10; LN is the natural logarithm. Dates use an 1899-12-30
+serial origin; times are fractions of a day. NOW and TODAY
+read the clock when the worksheet calculates; they do not tick
+while idle. Multi-cell results must fit in the working limits.
+
+References are bounded to A1:Z256. Common errors include
+#DIV/0! (division by zero), #NUM! (domain or overflow), #REF!
+(invalid reference), and #SPILL! (occupied result range).
+
+MATH (14)
+------------------------------------------------------------
+
+ABS(number)
+    Absolute value
+
+SQRT(number)
+    Square root; number >= 0
+
+POWER(number,exponent)
+    Raise a number to a power
+
+INT(number)
+    Round down to an integer
+
+TRUNC(number,[digits])
+    Truncate toward zero
+
+MOD(number,divisor)
+    Remainder with divisor sign
+
+SIGN(number)
+    Return -1, 0 or 1
+
+ROUND(number,digits)
+    Round to decimal places
+
+ROUNDUP(number,digits)
+    Round away from zero
+
+ROUNDDOWN(number,digits)
+    Round toward zero
+
+MROUND(number,multiple)
+    Round to nearest multiple
+
+CEIL(number,multiple)
+    Round up to a multiple
+
+FLOOR(number,multiple)
+    Round down to a multiple
+
+FACT(number)
+    Factorial; truncates, 0 to 170
+
+SCIENTIFIC (20)
+------------------------------------------------------------
+
+PI()
+    Pi constant
+
+EXP(number)
+    e raised to a power
+
+LN(number)
+    Natural logarithm; number > 0
+
+LOG(number,[base])
+    Logarithm; default base 10
+
+LOG10(number)
+    Base 10 logarithm
+
+SIN(radians)
+    Sine; angle in radians
+
+COS(radians)
+    Cosine; angle in radians
+
+TAN(radians)
+    Tangent; angle in radians
+
+ASIN(number)
+    Inverse sine; returns radians
+
+ACOS(number)
+    Inverse cosine; returns radians
+
+ATAN(number)
+    Inverse tangent; returns radians
+
+ATAN2(x,y)
+    Angle of (x,y); returns radians
+
+SINH(number)
+    Hyperbolic sine
+
+COSH(number)
+    Hyperbolic cosine
+
+TANH(number)
+    Hyperbolic tangent
+
+ASINH(number)
+    Inverse hyperbolic sine
+
+ACOSH(number)
+    Inverse hyperbolic cosine
+
+ATANH(number)
+    Inverse hyperbolic tangent
+
+DEGREES(radians)
+    Convert radians to degrees
+
+RADIANS(degrees)
+    Convert degrees to radians
+
+STATISTICS (17)
+------------------------------------------------------------
+
+SUM(value,...)
+    Sum numbers or ranges
+
+SUMIF(range,test,[sum_range])
+    Sum values matching a test
+
+AVERAGE(value,...)
+    Arithmetic mean
+
+AVERAGEA(value,...)
+    Mean including text and logicals
+
+AVERAGEIF(range,test,[values])
+    Mean of matching values
+
+MIN(value,...)
+    Smallest numeric value
+
+MINA(value,...)
+    Minimum including text/logicals
+
+MAX(value,...)
+    Largest numeric value
+
+MAXA(value,...)
+    Maximum including text/logicals
+
+COUNT(value,...)
+    Count numeric values
+
+COUNTA(value,...)
+    Count nonempty values
+
+STDEV.S(value,...)
+    Sample standard deviation
+
+STDEV.P(value,...)
+    Population standard deviation
+
+STDEV(value,...)
+    Alias for STDEV.S
+
+STDEVP(value,...)
+    Alias for STDEV.P
+
+STDEVA(value,...)
+    Sample deviation incl. logicals
+
+STDEVPA(value,...)
+    Population dev. incl. logicals
+
+LOGIC (6)
+------------------------------------------------------------
+
+IF(test,if_true,if_false)
+    Choose a value by a test
+
+AND(value,...)
+    All arguments true
+
+OR(value,...)
+    Any argument true
+
+NOT(value)
+    Reverse a logical value
+
+XOR(value,...)
+    Odd number of true arguments
+
+SWITCH(value,case,result,...)
+    Match cases; optional default
+
+TEXT (12)
+------------------------------------------------------------
+
+CONCAT(text,...)
+    Join text and ranges
+
+CONCATENATE(text,...)
+    Join text arguments
+
+LEFT(text,[count])
+    Characters from the start
+
+RIGHT(text,[count])
+    Characters from the end
+
+MID(text,start,count)
+    Characters from a position
+
+LEN(text)
+    Number of characters
+
+FIND(find,text,[start])
+    Case-sensitive text position
+
+REPLACE(text,start,count,new)
+    Replace characters by position
+
+SUBSTITUTE(text,old,new,[n])
+    Replace matching text
+
+TRIM(text)
+    Remove excess spaces
+
+UPPER(text)
+    Convert to uppercase
+
+LOWER(text)
+    Convert to lowercase
+
+DATE & TIME (17)
+------------------------------------------------------------
+
+DATE(year,month,day)
+    Build a date serial number
+
+DATEDIF(start,end,unit)
+    Date difference; unit is text
+
+DAYS(end,start)
+    Days between dates
+
+EDATE(date,months)
+    Shift a date by months
+
+EOMONTH(date,months)
+    Last day of shifted month
+
+DAY(date)
+    Day of month
+
+MONTH(date)
+    Month number
+
+YEAR(date)
+    Year number
+
+WEEKDAY(date,[type])
+    Day of week
+
+WEEKNUM(date,[type])
+    Week number
+
+ISOWEEKNUM(date)
+    ISO week number
+
+TIME(hour,minute,second)
+    Build a fraction of a day
+
+HOUR(time)
+    Hour component
+
+MINUTE(time)
+    Minute component
+
+SECOND(time)
+    Second component
+
+TODAY()
+    Current date at recalculation
+
+NOW()
+    Current date/time at recalc
+
+LOOKUP & REFERENCE (10)
+------------------------------------------------------------
+
+VLOOKUP(key,table,col,[approx])
+    Vertical lookup; FALSE = exact
+
+HLOOKUP(key,table,row,[approx])
+    Horizontal lookup; FALSE = exact
+
+INDEX(range,row,[column])
+    Value at row/column in a range
+
+MATCH(key,range,[type])
+    Position; type 0 = exact
+
+CHOOSE(index,value,...)
+    Choose value by index
+
+ADDRESS(row,col,[abs])
+    Cell address as text
+
+ROW([reference])
+    Row number of a reference
+
+COLUMN([reference])
+    Column number of a reference
+
+INDIRECT(address)
+    Reference from address text
+
+TRANSPOSE(range)
+    Swap rows and columns
+
+INFORMATION (11)
+------------------------------------------------------------
+
+ISBLANK(value)
+    Test for a blank cell
+
+ISNUMBER(value)
+    Test for a numeric value
+
+ISTEXT(value)
+    Test for text
+
+ISNONTEXT(value)
+    Test for non-text
+
+ISLOGICAL(value)
+    Test for TRUE or FALSE
+
+ISERROR(value)
+    Test for any error
+
+ISERR(value)
+    Test for error except #N/A
+
+ISNA(value)
+    Test for #N/A
+
+ISEVEN(number)
+    Test for an even integer
+
+ISODD(number)
+    Test for an odd integer
+
+ERROR.TYPE(value)
+    Numeric code for an error
+

@@ -8,6 +8,9 @@ The gate includes normal/sanitized host integration and allocation tests,
 **1,051 independent math/function reference cases**, ARM cross-linking,
 three-process host persistence, actual-release ARM execution under PG5Dock,
 screenshots and release/provenance verification. A failure stops the gate.
+Release preparation also verifies the consumer `pkg/` and its versioned ZIP:
+qualified PG5 identity, all 107 catalog entries, required notices, local README
+links, file checksums, ZIP integrity, and an exact archive/directory comparison.
 All diagnostics, virtual disks and screenshots are retained without cleanup.
 Failed build/test commands also get a uniquely named diagnostic copy, so a
 later retry does not overwrite the only failure record.

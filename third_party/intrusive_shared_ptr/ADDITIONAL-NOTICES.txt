@@ -1,0 +1,7 @@
+Additional per-file copyright notices in the selected headers
+
+Copyright 2004 Eugene Gershnik
+Copyright 2023 Eugene Gershnik
+
+These files use the MIT license reproduced in LICENSE.txt.
+The original individual source notices are retained.

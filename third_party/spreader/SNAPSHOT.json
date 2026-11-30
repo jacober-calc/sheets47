@@ -5,6 +5,10 @@
   "archive_sha256": "afa5f99bc190d056e7525a6ce210f35415e38be8363c4c7db3d8581ed2a24f76",
   "files": [
     {
+      "path": "Acknowledgments.md",
+      "sha256": "59cc18f1307d4fb8623e82026e6fd56d8a055cc277e8c4d6c4dc128c92ea3eb5"
+    },
+    {
       "path": "LICENSE",
       "sha256": "fdf816d05388bfd05229101fa3a8c67aaab357f9fcb2cbb832c8fb314667c865"
     },

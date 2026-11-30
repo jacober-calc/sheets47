@@ -199,3 +199,34 @@ and tracked validation record. This performs no commit, remote publication, or
 hardware upload. `python3 -B tools/vendor_audit.py` verifies imported sources
 without requiring the archive cache; `--record-patches` deliberately records
 new local source changes against the original cached archives.
+
+## User release package
+
+The regression gate finishes by preparing `pkg/` and
+`dist/Sheets47-0.1.0.zip`. The ZIP contains one `Sheets47-0.1.0/` directory
+whose complete file contents match `pkg/`; the archive is kept outside that
+directory. `tools/package_release.py` refuses stale build fingerprints or a
+program without matching qualification, verifies the PG5 target/version and
+checksum, and checks every archive entry against the directory. File hashes
+are listed in `pkg/SHA256SUMS.txt`; an archive hash is written beside the ZIP.
+
+The packaged `SHEETS47.pg5` is a byte-for-byte copy of the qualified
+`dist/sheets47-0.1.0/sheets47.pg5`, retaining its DM32 target header. Program
+filename case changes; program bytes do not. The consumer ZIP contains the
+application, quick start, four-page PDF guide, function reference, six display
+captures, two overview images, and complete license texts. No firmware or
+compiler is included. The separate review/source package remains available
+under `dist/sheets47-0.1.0/`.
+
+`tools/release_media.py` captures new frames through the actual host application
+and renders the cover, workflow plate, and PDF. It uses the installed Cairo,
+Pillow, and document fonts; there are no downloads. The printed guide uses
+A4 pages and embedded document font subsets. Captures and logs are retained in
+unique `build/release-media-*` directories. Edit the quick start in
+`docs/release/README.txt`. Product copy remains separate from technical evidence.
+
+To refresh only the release materials after documentation changes, run
+`python3 -B tools/prepare_release.py`; this still verifies matching current
+host/sanitizer/device builds and qualification. Significant program or packaging
+changes require the full `python3 -B tools/check.py` gate. Preparing these files
+does not commit, merge, tag, publish, or install anything.

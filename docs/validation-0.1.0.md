@@ -87,8 +87,8 @@ The INFO screen exposes current target free/largest heap for future trials.
   total 18.50, reopen and edit quantity B2 to obtain 23.50, save again, then
   reopen in another process and recover 23.50. This verifies the host FilePort,
   not the device filesystem.
-- The complete normal host suite took 110.41 ms in this run;
-  the sanitizer run took 1186.70 ms. These are test-suite times,
+- The complete normal host suite took 113.80 ms in this run;
+  the sanitizer run took 1185.61 ms. These are test-suite times,
   not calculator response measurements or benchmark guarantees.
 - Instrumented host C++ peak live allocation: 267,418
   bytes across the suite. This excludes direct libc allocations, renderer memory
