@@ -3,11 +3,16 @@
 Research baseline: 2026-11-12. These are design proposals, not implemented APIs
 or measured product limits.
 
+Implementation notes, 14 November 2026: `sheets47` 0.1.0 selects Spreader and
+implements the basic graphical worksheet. [Building](building.md),
+[the user guide](user-guide.md), and [validation](validation-0.1.0.md) describe
+current behavior and its limits; unimplemented proposals below remain proposals.
+
 ## Required user experience
 
 Sheets47 is a graphical spreadsheet. The normal workspace must show cells in a
 familiar grid with column letters, row numbers, an active cell, range selection,
-formula/value editing, and scrolling. The DM32/DM42n screen is the principal
+formula/value editing, and scrolling. The DM32 screen is the principal
 workspace; softkeys and keypad actions operate on the visible worksheet.
 
 This product requirement comes before engine preference. “Headless” refers only
@@ -30,9 +35,9 @@ They are design artifacts with a substitute font, not running calculator output.
 
 ## Platform and application model
 
-Deliver a standalone `SHEETS47.pg5` for DMCP5. DM42n and DM32 are the intended
-hardware targets; C47/R47 describe calculator software and associated key
-layouts. Loading Sheets47 replaces the active calculator program until that
+Deliver a standalone `sheets47.pg5` for DMCP5 on DM32. DM42n support would
+require separate work and validation. The "47" name refers only to layout
+resemblance to C47/R47. Loading Sheets47 replaces the active calculator program until that
 program is loaded again. Do not assume access to C47's engine, registers, fonts,
 or state while Sheets47 is running. Original DM42 `.pgm` support is outside the
 initial scope.
@@ -43,6 +48,22 @@ structural edits, recalculation, and access for persistence. The backend should
 own cell storage and formula semantics; avoid duplicating a workbook model just
 to draw it. Project metadata can hold viewport, formats, and editor state that
 the engine does not represent.
+
+For 0.1.0 the adapter additionally retains a bounded list of source text and
+format records. It is used to serialize and construct a candidate Spreader sheet
+for each committed edit, then swap only after successful calculation. The UI
+has no second calculation model. This deliberately trades peak memory and some
+commit time for rollback on allocation failure. The initial cap is 256 populated
+cells in A1:Z256; it is an implementation limit, not a measured device capacity.
+Local Spreader patches reduce tile/pool granularity and repair allocation-error
+propagation, with original hashes and changes recorded in `third_party/`.
+
+The 21 November onsheets foundation centralizes publication for every current
+edit and retains bounded source-only undo/redo snapshots. State revisions are
+restored by history while mutation generations remain monotonic. The saved
+revision controls the dirty indicator. Menu page definitions include a parent
+and onsheets/offsheets section, leaving a common entry contract for future tool
+views. See the [feature roadmap](feature-roadmap.md) for limits and dependencies.
 
 ```mermaid
 flowchart TD
@@ -80,8 +101,9 @@ Initial menu proposal:
 | Range | COPY | PASTE | FILL | INSERT | CLEAR | BACK |
 
 Use logical actions independent of physical key numbers: move, edit, commit,
-cancel, backspace, shift, alpha, and softkey. DM32/DM42n keymap behavior must be
-verified separately, including C47/R47 overlays. A numeric-key navigation mode
+cancel, backspace, shift, alpha, and softkey. The DM32 keymap behavior must be
+verified on hardware. Printed scientific legends do not invoke spreadsheet
+functions; those use categorized menus. A numeric-key navigation mode
 must be distinct from editing so typing a digit cannot unexpectedly move the
 cursor. An A1 cell-reference picker and function menu can reduce alpha typing.
 The worksheet notation remains provisional until the selected engine's

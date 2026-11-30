@@ -1,0 +1,863 @@
+--- a/lib/code/generated/formula-lexer.cpp
++++ b/lib/code/generated/formula-lexer.cpp
+@@ -787,6 +787,10 @@
+     static auto parseColumn(const char * str) -> std::optional<SizeType>;
+     static auto parseRow(const char * str) -> std::optional<SizeType>;
+     static auto parseDouble(const char * str) -> std::optional<double>;
++
++    // Sheets47: formulas are scanned only from in-memory buffers, which never
++    // refill, so the default stdio YY_INPUT (fread/getc) is unreachable.
++    #define YY_INPUT(buf, result, max_size) ((void)(buf), (void)(max_size), (result) = YY_NULL)
+ 
+ /*column       ([A-Z]{1,2}|[A-W][A-Z]{1,2}|"X"[A-E][A-Z]|"XF"[A-D])*/
+ 
+@@ -1251,6 +1255,32 @@
+ case 30:
+ YY_RULE_SETUP
+ {
++                                // Sheets47: recognize digit-bearing function names in
++                                // the existing in-memory Flex buffer (e.g. LOG10/ATAN2).
++                                // This action is mirrored in the shipped lexer, so
++                                // regeneration does not discard the extension.
++                                if(yyg->yy_hold_char>='0' && yyg->yy_hold_char<='9' && yyleng<30){
++                                    char prefix[32];unsigned length=unsigned(yyleng);
++                                    std::memcpy(prefix,yytext,length);
++                                    prefix[length++]=yyg->yy_hold_char;
++                                    char* cursor=yyg->yy_c_buf_p+1;
++                                    const char* limit=YY_CURRENT_BUFFER_LVALUE->yy_ch_buf+yyg->yy_n_chars;
++                                    while(cursor<limit && length<30 &&
++                                          ((*cursor>='0'&&*cursor<='9') || (*cursor>='A'&&*cursor<='Z') ||
++                                           (*cursor>='a'&&*cursor<='z') || *cursor=='.'))
++                                        prefix[length++]=*cursor++;
++                                    if(cursor<limit && *cursor=='('){
++                                        prefix[length++]='(';prefix[length]=0;
++                                        if(auto id=functionPrefixToId(prefix)){
++                                            *yyg->yy_c_buf_p=yyg->yy_hold_char;
++                                            yyg->yy_c_buf_p=cursor+1;
++                                            yyg->yy_hold_char=*yyg->yy_c_buf_p;
++                                            *yyg->yy_c_buf_p=0;
++                                            yyleng=int(length);
++                                            return Parser::make_FUNC_START(*id);
++                                        }
++                                    }
++                                }
+                                 if (auto res = parseColumn(yytext))
+                                     return Parser::make_COLUMN(*res);
+                                 return Parser::make_OUT_OF_RANGE_COLUMN();
+@@ -1277,17 +1307,16 @@
+ case 33:
+ YY_RULE_SETUP
+ {
+-                                if (auto res = parseDouble(yytext + 1))
+-                                    return Parser::make_PLUS_NUMERICAL_CONSTANT(*res);
+-                                REJECT;
++                                // Keep the sign as an operator so 2+3*4 is 14.
++                                yyless(1);
++                                return Parser::make_OP_ADD();
+                             }
+ 	YY_BREAK
+ case 34:
+ YY_RULE_SETUP
+ {
+-                                if (auto res = parseDouble(yytext + 1))
+-                                    return Parser::make_MINUS_NUMERICAL_CONSTANT(*res);
+-                                REJECT;
++                                yyless(1);
++                                return Parser::make_OP_SUB();
+                             }
+ 	YY_BREAK
+ case 35:
+@@ -1990,7 +2019,9 @@
+ 	b->yy_fill_buffer = 0;
+ 	b->yy_buffer_status = YY_BUFFER_NEW;
+ 
+-	yy_switch_to_buffer( b , yyscanner );
++	// Sheets47: buffer ownership has not yet transferred if stack allocation fails.
++	try { yy_switch_to_buffer( b , yyscanner ); }
++	catch (...) { yyfree(b, yyscanner); throw; }
+ 
+ 	return b;
+ }
+@@ -2054,8 +2085,9 @@
+ {
+ 	struct yyguts_t * yyg = (struct yyguts_t*)yyscanner;
+ 	(void)yyg;
+-	fprintf( stderr, "%s\n", msg );
+-	exit( YY_EXIT_FAILURE );
++	// Sheets47: report scanner allocation failure to the workbook transaction.
++	(void)msg;
++	throw std::bad_alloc();
+ }
+ 
+ /* Redefine yyless() so it works in section 3 code. */
+--- a/lib/code/generated/formula-parser.h
++++ b/lib/code/generated/formula-parser.h
+@@ -1669,7 +1669,8 @@
+       typedef typename S::size_type size_type;
+       typedef typename std::ptrdiff_t index_type;
+ 
+-      stack (size_type n = 200) YY_NOEXCEPT
++      // Sheets47: constructing seq_ can allocate and must propagate bad_alloc.
++      stack (size_type n = 200)
+         : seq_ (n)
+       {}
+ 
+--- a/lib/code/inc/spreader/cell-grid.h
++++ b/lib/code/inc/spreader/cell-grid.h
+@@ -19,9 +19,15 @@
+ 
+     private:
+         inline static constexpr Size s_sizePowers[] = {
++        #if SHEETS47_SMALL_GRID
++            // Sheets47: 4x8 entries per level, 64x512 coordinate coverage.
++            // Keep the hierarchical storage algorithm; avoid desktop-size tiles.
++            Size{2, 3}, Size{2, 3}, Size{2, 3}
++        #else
+             Size{4, 10}, // 2^14 =>  16kB *  sizeof(void *) = 128kb(64bit)
+             Size{4, 10},
+             Size{8, 11}  // 2^19 => 0.5MB * sizeof(void *) = 4MB(64bit)
++        #endif
+         };
+         inline static constexpr unsigned s_maxLevel = static_cast<unsigned>(std::size(s_sizePowers)) - 1;
+         
+@@ -108,7 +114,10 @@
+             Tile(const Tile & ) = delete;
+             Tile(Tile && ) = delete;
+             ~Tile() noexcept {
+-                if (m_nonNullCount) {
++                // Sheets47: an allocation failure can leave owned child tiles
++                // before their populated count reaches this parent. Always
++                // release pointers, including these partially built branches.
++                {
+                     for(auto p: m_data) {
+                         if constexpr (Level != s_maxLevel)
+                             delete p;
+--- a/lib/code/inc/spreader/cell.h
++++ b/lib/code/inc/spreader/cell.h
+@@ -77,7 +77,7 @@
+     public:
+         template<class T>
+         requires(std::is_constructible_v<Scalar, T &&>)
+-        static auto create(T && val) noexcept(std::is_nothrow_constructible_v<Scalar, T &&>) -> ValueCellPtr {
++        static auto create(T && val) -> ValueCellPtr {
+             return ValueCellPtr(new ValueCell(std::forward<T>(val)));
+         }
+ 
+@@ -103,7 +103,7 @@
+     class FormulaCell final : public Cell {
+         friend Cell::Deleter;
+     public:
+-        static auto create(ConstFormulaPtr && formula, ConstFormulaReferencesPtr && refs, Point location, bool generation) noexcept -> FormulaCellPtr
++        static auto create(ConstFormulaPtr && formula, ConstFormulaReferencesPtr && refs, Point location, bool generation) -> FormulaCellPtr
+             { return FormulaCellPtr(new FormulaCell(std::move(formula), std::move(refs), location, generation)); }
+ 
+         void * operator new(size_t size);
+@@ -114,12 +114,13 @@
+         }
+         
+         auto copy(Point to) const -> CellPtr {
+-            auto refs = m_references->adjustToCopy(to);
++            auto refs = m_references;
++            if(refs)refs=refs->adjustToCopy(to);
+             return CellPtr(new FormulaCell(m_formula, refs, to, m_generation));
+         }
+ 
+         void move(Point to)  {
+-            m_references = m_references->adjustToMove(m_location, to);
++            if(m_references)m_references = m_references->adjustToMove(m_location, to);
+             m_location = to;
+         }
+ 
+@@ -202,7 +203,7 @@
+     public:
+         template<class T>
+         requires(std::is_constructible_v<Scalar, T &&>)
+-        static auto create(FormulaCell * parent, T && val) noexcept(std::is_nothrow_constructible_v<Scalar, T &&>) 
++        static auto create(FormulaCell * parent, T && val)
+             -> FormulaCellExtensionPtr { 
+             
+             return FormulaCellExtensionPtr(new FormulaCellExtension(parent, std::forward<T>(val))); 
+--- a/lib/code/inc/spreader/error-handling.h
++++ b/lib/code/inc/spreader/error-handling.h
+@@ -24,6 +24,10 @@
+             os_log(OS_LOG_DEFAULT, "fatal error: %s\n", message);
+         #elif defined(__EMSCRIPTEN__)
+             emscripten_log(EM_LOG_ERROR, "fatal error: %s\n", message);
++        #elif defined(SHEETS47_DMCP5)
++            // Sheets47 DMCP5: there is no console stream; abort() reaches the
++            // platform _exit handler, which reports the stop on the display.
++            (void)message;
+         #else
+             fprintf(stderr, "fatal error: %s\n", message);
+         #endif
+--- a/lib/code/inc/spreader/floating-decimal.h
++++ b/lib/code/inc/spreader/floating-decimal.h
+@@ -29,7 +29,8 @@
+         
+         static constexpr int32_t minDecPower = -324;
+         static constexpr int32_t maxDecPower = 309;
+-        static constexpr uint64_t maxDecimalMantissa = 17976931348623157;
++        // Any 17-digit mantissa can occur in a finite binary64 literal.
++        static constexpr uint64_t maxDecimalMantissa = 99999999999999999;
+         
+     public:
+         explicit FloatingDecimal(Number n) noexcept;
+@@ -59,8 +60,18 @@
+                 SPR_ASSERT_INPUT(digit <= 9);
+                 SPR_ASSERT_INPUT(m_exponent == 0);
+                 uint64_t newMantissa = m_mantissa * 10 + digit;
+-                if (newMantissa > maxDecimalMantissa)
+-                    return false;
++                if (newMantissa > maxDecimalMantissa) {
++                    // Sheets47: keep the leading 17 significant digits, as
++                    // spreadsheets keep a bounded precision, instead of
++                    // rejecting a long literal. The first dropped digit rounds
++                    // half up; a dropped integer digit still scales the value.
++                    if (!m_dropped)
++                        m_roundUp = digit >= 5;
++                    m_dropped = true;
++                    if (!m_inFraction)
++                        ++m_droppedDigits;
++                    return true;
++                }
+                 m_mantissa = newMantissa;
+                 if (m_inFraction)
+                     m_fractionCount++;
+@@ -82,7 +93,7 @@
+             auto addExponentDigit(unsigned digit) noexcept -> bool {
+                 SPR_ASSERT_INPUT(digit <= 9);
+                 int32_t newExponent = m_exponent * 10 + m_exponentSign * int32_t(digit);
+-                int32_t fullExponent = newExponent - m_fractionCount + (m_mantissaDigitsCount - 1);
++                int32_t fullExponent = newExponent - m_fractionCount + m_droppedDigits + (m_mantissaDigitsCount - 1);
+                 if (fullExponent < minDecPower || fullExponent >= maxDecPower) {
+                     return false;
+                 }
+@@ -92,7 +103,13 @@
+             
+             auto build() const noexcept -> FloatingDecimal {
+                 
+-                return FloatingDecimal(m_negative, m_mantissa, m_exponent - m_fractionCount);
++                uint64_t mantissa = m_mantissa;
++                int32_t exponent = m_exponent - m_fractionCount + m_droppedDigits;
++                if (m_roundUp && ++mantissa > maxDecimalMantissa) {
++                    mantissa /= 10;
++                    ++exponent;
++                }
++                return FloatingDecimal(m_negative, mantissa, exponent);
+             }
+             
+         private:
+@@ -103,6 +120,9 @@
+             uint64_t m_mantissa = 0;
+             int32_t m_exponent = 0;
+             int32_t m_fractionCount = 0;
++            int32_t m_droppedDigits = 0;
++            bool m_dropped = false;
++            bool m_roundUp = false;
+         };
+ 
+     private:
+--- a/lib/code/inc/spreader/numeric.h
++++ b/lib/code/inc/spreader/numeric.h
+@@ -157,7 +157,7 @@
+             return m_value;
+         }
+     private:
+-        T m_value = std::numeric_limits<T>::min();
++        T m_value = std::numeric_limits<T>::lowest();
+     };
+     
+     template<std::totally_ordered T>
+--- a/lib/code/inc/spreader/sheet.h
++++ b/lib/code/inc/spreader/sheet.h
+@@ -69,6 +69,12 @@
+             if (auto * cell = m_grid.getCell(coord))
+                 return cell->value();
+             return Scalar{};
++        }
++
++        // Sheets47 needs to persist formulas without materializing spill cells.
++        auto isSpillCell(Point coord) const noexcept -> bool {
++            auto* cell=m_grid.getCell(coord);
++            return cell && cell->getType()==CellType::FormulaExtension;
+         }
+ 
+         struct FormulaInfo {
+@@ -167,6 +173,7 @@
+         void applyEvaluationResult(FormulaCell * formulaCell, FormulaEvaluator & evaluator);
+         
+         void removeFormulaDependents(FormulaCell * formulaCell);
++        void removeAllFormulaDependents();
+ 
+         void recalcIfNotSuspended() {
+             if (m_recalcSuspendedCount == 0)
+--- a/lib/code/src/cell.cpp
++++ b/lib/code/src/cell.cpp
+@@ -7,7 +7,12 @@
+ 
+ using namespace Spreader;
+ 
+-static FixedSizeMemoryResource<sizeof(ValueCell), alignof(ValueCell), 1024> g_valueCellMemory;
++#if SHEETS47_SMALL_GRID
++static constexpr size_t CellPoolPageCount = 32;
++#else
++static constexpr size_t CellPoolPageCount = 1024;
++#endif
++static FixedSizeMemoryResource<sizeof(ValueCell), alignof(ValueCell), CellPoolPageCount> g_valueCellMemory;
+ 
+ void * ValueCell::operator new(size_t /*size*/) {
+     return g_valueCellMemory.allocate();
+@@ -17,7 +22,7 @@
+     g_valueCellMemory.deallocate(p);
+ }
+ 
+-static FixedSizeMemoryResource<sizeof(FormulaCell), alignof(FormulaCell), 1024> g_formulaCellMemory;
++static FixedSizeMemoryResource<sizeof(FormulaCell), alignof(FormulaCell), CellPoolPageCount> g_formulaCellMemory;
+ 
+ void * FormulaCell::operator new(size_t /*size*/) {
+     return g_formulaCellMemory.allocate();
+@@ -27,7 +32,7 @@
+     g_formulaCellMemory.deallocate(p);
+ }
+ 
+-static FixedSizeMemoryResource<sizeof(FormulaCellExtension), alignof(FormulaCellExtension), 1024> g_formulaCellExtensionMemory;
++static FixedSizeMemoryResource<sizeof(FormulaCellExtension), alignof(FormulaCellExtension), CellPoolPageCount> g_formulaCellExtensionMemory;
+ 
+ void * FormulaCellExtension::operator new(size_t /*size*/) {
+     return g_formulaCellExtensionMemory.allocate();
+--- a/lib/code/src/formula.cpp
++++ b/lib/code/src/formula.cpp
+@@ -21,11 +21,20 @@
+                     throw std::bad_alloc();
+                 std::terminate();
+             }
+-            m_buffer = sprf_scan_string(m_stringAccess.c_str(), m_scanner);
+-            if (!m_buffer)
+-                std::terminate();
+-            
+-            sprf_switch_to_buffer(m_buffer, m_scanner);
++            // Sheets47: own the scan bytes through RAII and release the scanner
++            // if any of its C allocations fails during construction.
++            try {
++                const auto* input = m_stringAccess.c_str();
++                m_input.assign(input, input + strlen(input));
++                m_input.push_back(0);
++                m_input.push_back(0);
++                m_buffer = sprf_scan_buffer(m_input.data(), m_input.size(), m_scanner);
++                if (!m_buffer) throw std::bad_alloc();
++            } catch (...) {
++                sprflex_destroy(m_scanner);
++                m_scanner = nullptr;
++                throw;
++            }
+         }
+         ~StringScanner() {
+             
+@@ -46,6 +55,7 @@
+         }
+     private:
+         String::char_access m_stringAccess;
++        std::vector<char> m_input;
+         yyscan_t m_scanner = nullptr;
+         YY_BUFFER_STATE m_buffer = nullptr;
+     };
+@@ -79,7 +89,7 @@
+                     if constexpr (std::is_same_v<T, ValueCell>) {
+                         return !ptr->isBlank();
+                     } else if constexpr (std::is_same_v<T, FormulaCell>) {
+-                        return false;
++                        return ptr->location() != context.at();
+                     } else if constexpr (std::is_same_v<T, FormulaCellExtension>) {
+                         return ptr->parent()->location() != context.at();
+                     } else {
+--- a/lib/code/src/formula.l
++++ b/lib/code/src/formula.l
+@@ -24,6 +24,10 @@
+     static auto parseColumn(const char * str) -> std::optional<SizeType>;
+     static auto parseRow(const char * str) -> std::optional<SizeType>;
+     static auto parseDouble(const char * str) -> std::optional<double>;
++
++    // Sheets47: formulas are scanned only from in-memory buffers, which never
++    // refill, so the default stdio YY_INPUT (fread/getc) is unreachable.
++    #define YY_INPUT(buf, result, max_size) ((void)(buf), (void)(max_size), (result) = YY_NULL)
+ %}
+ 
+ whitespace      [ \t\n]
+@@ -95,6 +99,32 @@
+ }
+ 
+ {column}                    {
++                                // Sheets47: recognize digit-bearing function names in
++                                // the existing in-memory Flex buffer (e.g. LOG10/ATAN2).
++                                // This action is mirrored in the shipped lexer, so
++                                // regeneration does not discard the extension.
++                                if(yyg->yy_hold_char>='0' && yyg->yy_hold_char<='9' && yyleng<30){
++                                    char prefix[32];unsigned length=unsigned(yyleng);
++                                    std::memcpy(prefix,yytext,length);
++                                    prefix[length++]=yyg->yy_hold_char;
++                                    char* cursor=yyg->yy_c_buf_p+1;
++                                    const char* limit=YY_CURRENT_BUFFER_LVALUE->yy_ch_buf+yyg->yy_n_chars;
++                                    while(cursor<limit && length<30 &&
++                                          ((*cursor>='0'&&*cursor<='9') || (*cursor>='A'&&*cursor<='Z') ||
++                                           (*cursor>='a'&&*cursor<='z') || *cursor=='.'))
++                                        prefix[length++]=*cursor++;
++                                    if(cursor<limit && *cursor=='('){
++                                        prefix[length++]='(';prefix[length]=0;
++                                        if(auto id=functionPrefixToId(prefix)){
++                                            *yyg->yy_c_buf_p=yyg->yy_hold_char;
++                                            yyg->yy_c_buf_p=cursor+1;
++                                            yyg->yy_hold_char=*yyg->yy_c_buf_p;
++                                            *yyg->yy_c_buf_p=0;
++                                            yyleng=int(length);
++                                            return Parser::make_FUNC_START(*id);
++                                        }
++                                    }
++                                }
+                                 if (auto res = parseColumn(yytext))
+                                     return Parser::make_COLUMN(*res);
+                                 return Parser::make_OUT_OF_RANGE_COLUMN();
+@@ -113,14 +143,13 @@
+                                 REJECT;
+                             }
+ "+"{number}                 {
+-                                if (auto res = parseDouble(yytext + 1))
+-                                    return Parser::make_PLUS_NUMERICAL_CONSTANT(*res);
+-                                REJECT;
++                                // Keep the sign as an operator so 2+3*4 is 14.
++                                yyless(1);
++                                return Parser::make_OP_ADD();
+                             }
+ "-"{number}                 {
+-                                if (auto res = parseDouble(yytext + 1))
+-                                    return Parser::make_MINUS_NUMERICAL_CONSTANT(*res);
+-                                REJECT;
++                                yyless(1);
++                                return Parser::make_OP_SUB();
+                             }
+ 
+ 
+--- a/lib/code/src/functions/finite-scalar-function.cpp
++++ b/lib/code/src/functions/finite-scalar-function.cpp
+@@ -8,6 +8,8 @@
+ #include "../scalar-string-functions.h"
+ #include "../scalar-boolean-functions.h"
+ #include "../scalar-info-functions.h"
++
++#include "engine/spreader_scientific.hpp"
+ 
+ #include <tuple>
+ 
+@@ -168,4 +170,73 @@
+     SPR_MAP_FUNCTION(FunctionId::Weekday,       "WEEKDAY",    ScalarWeekday);
+     SPR_MAP_FUNCTION(FunctionId::WeekNum,       "WEEKNUM",    ScalarWeekNum);
+     SPR_MAP_FUNCTION(FunctionId::Year,          "YEAR",       ScalarYear);
++
++    // Sheets47 additions use the same scalar/coercion/evaluation machinery.
++    using namespace Sheets47Scientific;
++
++    // The twenty single-argument additions share this node: argument handling
++    // is the single FiniteScalarFunction<ScalarNumberArgument> instantiation,
++    // and execute() applies the selected operation to the coerced number. The
++    // double result converts through Scalar(double) exactly as a scalar
++    // function's result does (NaN becomes #NUM!, the division pattern #DIV/0!).
++    class Sheets47UnaryNode : public FiniteScalarFunction<ScalarNumberArgument> {
++        using Super = FiniteScalarFunction<ScalarNumberArgument>;
++    protected:
++        Sheets47UnaryNode(ArgumentList && args, Unary which) noexcept:
++            Super(std::move(args)),
++            m_which(which) {
++        }
++        ~Sheets47UnaryNode() noexcept = default;
++    public:
++        auto execute(ExecutionContext & context) const -> bool override {
++            auto entry = static_cast<ExecutionStackEntry *>(context.stackPointer);
++            if (!context.suppressEvaluation) {
++                Scalar argument = entry->op.result();
++                if (auto number = get<Number>(&argument))
++                    context.returnedValue = Scalar(apply_unary(m_which, number->value()));
++                else
++                    context.returnedValue = std::move(argument);
++            }
++            context.returnedExtent = entry->extent;
++            return true;
++        }
++    private:
++        Unary m_which;
++    };
++
++    template<Unary Which>
++    class Sheets47Unary : public Sheets47UnaryNode {
++    protected:
++        Sheets47Unary(ArgumentList && args) noexcept:
++            Sheets47UnaryNode(std::move(args), Which) {
++        }
++        ~Sheets47Unary() noexcept = default;
++    };
++    #define SHEETS47_MAP_UNARY(id, prefix, which) SPR_MAP_FUNCTION_ID_TO_IMPL(id, prefix, 1, 1, Sheets47Unary<which>)
++
++    SHEETS47_MAP_UNARY(FunctionId::Abs, "ABS", Unary::Abs);
++    SHEETS47_MAP_UNARY(FunctionId::Sqrt, "SQRT", Unary::Sqrt);
++    SHEETS47_MAP_UNARY(FunctionId::Exp, "EXP", Unary::Exp);
++    SHEETS47_MAP_UNARY(FunctionId::Ln, "LN", Unary::Ln);
++    SHEETS47_MAP_UNARY(FunctionId::Log10, "LOG10", Unary::Log10);
++    SHEETS47_MAP_UNARY(FunctionId::Sin, "SIN", Unary::Sin);
++    SHEETS47_MAP_UNARY(FunctionId::Cos, "COS", Unary::Cos);
++    SHEETS47_MAP_UNARY(FunctionId::Tan, "TAN", Unary::Tan);
++    SHEETS47_MAP_UNARY(FunctionId::Asin, "ASIN", Unary::Asin);
++    SHEETS47_MAP_UNARY(FunctionId::Acos, "ACOS", Unary::Acos);
++    SHEETS47_MAP_UNARY(FunctionId::Atan, "ATAN", Unary::Atan);
++    SHEETS47_MAP_UNARY(FunctionId::Sinh, "SINH", Unary::Sinh);
++    SHEETS47_MAP_UNARY(FunctionId::Cosh, "COSH", Unary::Cosh);
++    SHEETS47_MAP_UNARY(FunctionId::Tanh, "TANH", Unary::Tanh);
++    SHEETS47_MAP_UNARY(FunctionId::Asinh, "ASINH", Unary::Asinh);
++    SHEETS47_MAP_UNARY(FunctionId::Acosh, "ACOSH", Unary::Acosh);
++    SHEETS47_MAP_UNARY(FunctionId::Atanh, "ATANH", Unary::Atanh);
++    SHEETS47_MAP_UNARY(FunctionId::Degrees, "DEGREES", Unary::Degrees);
++    SHEETS47_MAP_UNARY(FunctionId::Radians, "RADIANS", Unary::Radians);
++    SHEETS47_MAP_UNARY(FunctionId::Fact, "FACT", Unary::Fact);
++    SPR_MAP_FUNCTION(FunctionId::Power, "POWER", ScalarPowerFunction);
++    SPR_MAP_FUNCTION(FunctionId::Log, "LOG", ScalarLog);
++    SPR_MAP_FUNCTION(FunctionId::Pi, "PI", ScalarPi);
++    SPR_MAP_FUNCTION(FunctionId::Atan2, "ATAN2", ScalarAtan2);
++    SPR_MAP_FUNCTION(FunctionId::Trunc, "TRUNC", ScalarTrunc);
+ }
+--- a/lib/code/src/functions/func-indirect.cpp
++++ b/lib/code/src/functions/func-indirect.cpp
+@@ -53,6 +53,17 @@
+                     if constexpr (std::is_same_v<T, String>) {
+                         
+                         if (auto rect = context.names().parseArea(val, context.grid().size())) {
++                            #if SHEETS47_SMALL_GRID
++                                // Text-generated references bypass the adapter's
++                                // direct-reference validation. Bound them here.
++                                if(rect->origin.x>=26 || rect->origin.y>=256 ||
++                                   rect->size.width>26-rect->origin.x ||
++                                   rect->size.height>256-rect->origin.y){
++                                    context.returnedValue=Error::InvalidReference;
++                                    context.returnedExtent=Size{1,1};
++                                    return;
++                                }
++                            #endif
+                             if (rect->size != Size{1, 1})
+                                 context.returnedValue = *rect;
+                             else
+--- a/lib/code/src/functions/true-function.h
++++ b/lib/code/src/functions/true-function.h
+@@ -97,6 +97,33 @@
+         Year,
+         
+         
++        // Sheets47 scientific extensions; upstream IDs above are preserved.
++        Abs,
++        Sqrt,
++        Power,
++        Exp,
++        Ln,
++        Log,
++        Log10,
++        Pi,
++        Sin,
++        Cos,
++        Tan,
++        Asin,
++        Acos,
++        Atan,
++        Atan2,
++        Sinh,
++        Cosh,
++        Tanh,
++        Asinh,
++        Acosh,
++        Atanh,
++        Degrees,
++        Radians,
++        Fact,
++        Trunc,
++
+         NumberOfFunctions
+     };
+ 
+--- a/lib/code/src/scalar-date-functions.h
++++ b/lib/code/src/scalar-date-functions.h
+@@ -23,14 +23,21 @@
+         static constexpr auto s_maxValue = (s_maxDate - s_base).count();
+ 
+         struct Now {
+-            auto operator()() const noexcept -> Number {
+-                using namespace std::chrono;
+-                
+-            #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__))
++            auto operator()() const noexcept -> Scalar {
++                using namespace std::chrono;
++                
++            #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__)) || defined(SHEETS47_DMCP5)
+                 
+                 auto now = time(nullptr);
+-                tm localTime;
+-                localtime_r(&now, &localTime);
++                tm localTime{};
++            #if defined(SHEETS47_DMCP5)
++                // The DMCP5 RTC keeps local wall time and the platform's
++                // _gettimeofday encodes it without a zone, so UTC conversion
++                // yields the local fields without newlib's TZ parser.
++                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
++            #else
++                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
++            #endif
+                 
+                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
+                                                        month(localTime.tm_mon + 1),
+@@ -63,14 +70,21 @@
+         
+         struct Today {
+ 
+-            auto operator()() const noexcept -> Number {
+-                using namespace std::chrono;
+-                
+-            #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__))
++            auto operator()() const noexcept -> Scalar {
++                using namespace std::chrono;
++                
++            #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__)) || defined(SHEETS47_DMCP5)
+                 
+                 auto now = time(nullptr);
+-                tm localTime;
+-                localtime_r(&now, &localTime);
++                tm localTime{};
++            #if defined(SHEETS47_DMCP5)
++                // The DMCP5 RTC keeps local wall time and the platform's
++                // _gettimeofday encodes it without a zone, so UTC conversion
++                // yields the local fields without newlib's TZ parser.
++                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
++            #else
++                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
++            #endif
+                 
+                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
+                                                        month(localTime.tm_mon + 1),
+@@ -167,22 +181,22 @@
+         
+         struct Hour {
+             auto operator()(Number dateSerial) const noexcept -> Scalar {
+-                return parseTime(dateSerial, [](double timePart) {
+-                    return Number(std::round(timePart * 24));
++                return parseTime(dateSerial, [](unsigned seconds) {
++                    return Number(seconds / 3600);
+                 });
+             };
+         };
+         struct Minute {
+             auto operator()(Number dateSerial) const noexcept -> Scalar {
+-                return parseTime(dateSerial, [](double timePart) {
+-                    return Number(unsigned(std::round(timePart * 24 * 60)) % 60);
++                return parseTime(dateSerial, [](unsigned seconds) {
++                    return Number(seconds / 60 % 60);
+                 });
+             };
+         };
+         struct Second {
+             auto operator()(Number dateSerial) const noexcept -> Scalar {
+-                return parseTime(dateSerial, [](double timePart) {
+-                    return Number(unsigned(std::round(timePart * 24 * 60 * 60)) % 60);
++                return parseTime(dateSerial, [](unsigned seconds) {
++                    return Number(seconds % 60);
+                 });
+             };
+         };
+@@ -466,7 +480,11 @@
+             
+             double days;
+             auto timePart = std::modf(dateSerial.value(), &days);
+-            return extractor(timePart);
++            // Compensate for one representable input step, rather than a fixed
++            // tolerance that can turn a valid end-of-day fraction into midnight.
++            double step=std::nextafter(dateSerial.value(),std::numeric_limits<double>::infinity())-dateSerial.value();
++            auto seconds=unsigned(std::min(86399.,std::floor((timePart+step)*86400)));
++            return extractor(seconds);
+         }
+         
+         template<class Extractor>
+--- a/lib/code/src/scalar-function.h
++++ b/lib/code/src/scalar-function.h
+@@ -93,7 +93,7 @@
+                 }
+             }
+             
+-            auto result() const noexcept -> Scalar {
++            auto result() const -> Scalar {
+                 if (this->m_error) {
+                     return *this->m_error;
+                 } else {
+@@ -108,7 +108,7 @@
+         private:
+             
+             template<unsigned I = maxArgs>
+-            auto invoke() const noexcept -> Scalar {
++            auto invoke() const -> Scalar {
+                 
+                 if (m_argCount == I) {
+                     return ApplyN<I>(this->makeOp(), this->m_args);
+@@ -167,7 +167,7 @@
+                 }
+             }
+             
+-            auto result() const noexcept -> Scalar {
++            auto result() const -> Scalar {
+                 if (this->m_error) {
+                     return *this->m_error;
+                 } else {
+--- a/lib/code/src/scalar-numeric-functions.h
++++ b/lib/code/src/scalar-numeric-functions.h
+@@ -69,35 +69,24 @@
+ 
+         template<Numeric::RoundMode Mode>
+         struct RoundToPrecision {
+-            constexpr auto operator()(Number val, Number precision) const noexcept -> Number {
+-    
+-                double digits = std::round(precision.m_value);
+-                
+-                if (digits >= 0) {
+-                    if (digits > std::numeric_limits<double>::max_digits10)
+-                        digits = std::numeric_limits<double>::max_digits10;
+-                    
+-                    double power = std::pow(10., digits);
+-                    SPR_ASSERT_LOGIC(!std::isinf(power));
+-                    double multiplied = val.m_value * power;
+-                    if (std::isinf(multiplied))
+-                        return val;
+-                    multiplied = Numeric::round<Mode>(multiplied);
+-                    return Number(multiplied / power);
+-                    
+-                } else {
+-                    
+-                    if (digits < -std::numeric_limits<double>::max_digits10)
+-                        digits = -std::numeric_limits<double>::max_digits10;
+-                    
+-                    double power = std::pow(10., -digits);
+-                    SPR_ASSERT_LOGIC(power != 0);
+-                    double divided = val.m_value / power;
+-                    if (std::isinf(divided))
+-                        return val;
+-                    divided = Numeric::round<Mode>(divided);
+-                    return Number(divided * power);
++            static auto roundMagnitude(double value) noexcept -> double {
++                if constexpr(Mode==Numeric::RoundMode::Round)return std::round(value);
++                // ROUNDUP/ROUNDDOWN act away from/toward zero, including negatives.
++                return std::copysign(Numeric::round<Mode>(std::fabs(value)),value);
++            }
++            auto operator()(Number val, Number precision) const noexcept -> double {
++                double digits=std::trunc(precision.value()),value=val.value();
++                if(digits>=0){
++                    if(digits>308)return value;
++                    double power=std::pow(10.,digits),scaled=value*power;
++                    if(!std::isfinite(scaled))return value;
++                    return roundMagnitude(scaled)/power;
+                 }
++                if(digits< -308)return 0.;
++                double power=std::pow(10.,-digits);
++                // Return double so nonfinite rounding results use normal #NUM!
++                // conversion rather than entering Number as an invalid value.
++                return roundMagnitude(value/power)*power;
+             }
+         };
+ 
+--- a/lib/code/src/scalar-string-functions.h
++++ b/lib/code/src/scalar-string-functions.h
+@@ -17,7 +17,17 @@
+ 
+         struct Trim {
+             auto operator()(const String & val) const -> String
+-                { return val.trim(); }
++            {
++                // Spreadsheet TRIM collapses internal ASCII spaces as well.
++                StringBuilder builder;
++                bool written=false,pendingSpace=false;
++                for(char32_t c:String::utf32_view(val)){
++                    if(c==U' '){pendingSpace=written;continue;}
++                    if(pendingSpace)builder.append(U' ');
++                    builder.append(c);written=true;pendingSpace=false;
++                }
++                return builder.build();
++            }
+         };
+         
+         struct Upper {
+--- a/lib/code/src/sheet.cpp
++++ b/lib/code/src/sheet.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include <list>
+ #include <map>
++#include <stdexcept>
+ 
+ using namespace Spreader;
+ 
+@@ -146,6 +147,13 @@
+ void Sheet::reserveExtent(FormulaCell * formulaCell, Size newExtent) {
+ 
+     const Point at = formulaCell->location();
++    #if SHEETS47_SMALL_GRID
++        // Refuse oversized output before allocating formula-extension cells.
++        if(newExtent.width>26 || newExtent.height>256 ||
++           at.x+newExtent.width>26 || at.y+newExtent.height>256 ||
++           uint64_t(newExtent.width)*newExtent.height>256)
++            throw std::runtime_error("Formula result exceeds A1:Z256 or 256 cells");
++    #endif
+     Size oldExtent = formulaCell->extent();
+     if (oldExtent == newExtent)
+         return;
+@@ -190,6 +198,10 @@
+     m_grid.modifyCells({.origin= at + Size{1, 0}, .size = {extent.width - 1, 1}}, ClearExtensionCell{});
+     m_grid.modifyCells({.origin= at + Size{0, 1}, .size = {extent.width, extent.height - 1}}, ClearExtensionCell{});
+     formulaCell->setExtent(Size{1, 1});
++}
++
++void Sheet::removeAllFormulaDependents() {
++    for(auto& formula:m_formulaCells)removeFormulaDependents(&formula);
+ }
+ 
+ 
+@@ -354,12 +366,17 @@
+ 
+ void Sheet::copyCell(Point from, Rect to) {
+ 
++    // Grid transforms retain source/destination tile references. Removing an
++    // old owner's children inside that transform can invalidate those tiles.
++    // Rebuild calculated children only after all source copying has finished.
++    removeAllFormulaDependents();
+     m_grid.transformCell(from, to, CopyCell{this});
+     recalcIfNotSuspended();
+ }
+ 
+ void Sheet::copyCells(Rect from, Point to) {
+ 
++    removeAllFormulaDependents();
+     m_grid.transformCells(from, to, CopyCell{this});
+     recalcIfNotSuspended();
+ }
+@@ -578,7 +595,11 @@
+ 
+ void Sheet::insertRows(SizeType y, SizeType count) {
+ 
+-    //Unlike deletion here we first insert (skipping extensions), then adjust.  
++    // Remove calculated children before moving their owners. Otherwise an
++    // unchanged extent skips reservation at the new location during recalc.
++    removeAllFormulaDependents();
++
++    //Unlike deletion here we first insert (skipping extensions), then adjust.
+     m_grid.insertRows(y, count, InsertionMoveCell{});
+ 
+     for(auto it = m_formulaCells.begin(), end = m_formulaCells.end(); it != end; ++it) {
+@@ -605,7 +626,11 @@
+ 
+ void Sheet::insertColumns(SizeType x, SizeType count) {
+ 
+-    //Unlike deletion here we first insert (skipping extensions), then adjust.  
++    // Remove calculated children before moving their owners. Otherwise an
++    // unchanged extent skips reservation at the new location during recalc.
++    removeAllFormulaDependents();
++
++    //Unlike deletion here we first insert (skipping extensions), then adjust.
+     m_grid.insertColumns(x, count, InsertionMoveCell{});
+ 
+     for(auto it = m_formulaCells.begin(), end = m_formulaCells.end(); it != end; ++it) {

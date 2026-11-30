@@ -1,0 +1,18 @@
+{
+  "document": "Sheets47 Operating Guide",
+  "notices": [
+    {
+      "family": "Liberation Fonts",
+      "version": "2.1.5",
+      "installed_copyright_sha256": "f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9",
+      "retained_upstream_section_sha256": "e0f20018e350e0b1ba1b4d91999a635a5214d329630ef9f9c6af396f6d2788fa"
+    },
+    {
+      "family": "DejaVu Fonts",
+      "version": "2.37",
+      "installed_copyright_sha256": "63d3ba759d12804c5b31a9d5940d855c1820d1f5999e6b0872eb1c7ff045fbc9",
+      "retained_upstream_section_sha256": "72d37aeb165ea171421f0cdae09e20f80d4a5303018be6abeb15ac77d40220a2"
+    }
+  ],
+  "standalone_font_files_distributed": false
+}

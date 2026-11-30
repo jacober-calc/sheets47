@@ -1,0 +1,65 @@
+--- a/lib/inc/sys_string/impl/platform.h
++++ b/lib/inc/sys_string/impl/platform.h
+@@ -139,5 +139,9 @@
+     #endif
+ 
+ #else
+-    #error Unsupported platform
+-#endif+    // Sheets47: the explicitly selected generic implementation above needs no
++    // OS services. Permit it for the bare-metal DMCP5/newlib target.
++    #if !SYS_STRING_USE_GENERIC && !SYS_STRING_USE_PYTHON
++        #error Unsupported platform
++    #endif
++#endif
+--- a/lib/src/unicode_mappings.cpp
++++ b/lib/src/unicode_mappings.cpp
+@@ -16,6 +16,42 @@
+     static_assert(mapper::max_mapped_length >= 3);
+     static_assert(props_block_len == 256);
+     static_assert(props_count_per_byte == 4);
++
++#if defined(SYS_STRING_ASCII_ONLY)
++    // Sheets47 local option (see third_party/sys_string/PATCHES.md): the
++    // application accepts only printable ASCII text, so only the ASCII subset
++    // of the case mappings and character properties is kept (about 27 KiB of
++    // flash). For ASCII input every result equals the full generated tables,
++    // from which these values were taken; other code points map to themselves
++    // and have no properties. Whitespace classification is unchanged.
++    const char_lookup ascii_upper_sources[] = {
++        {0, U'A'}, {1, U'B'}, {2, U'C'}, {3, U'D'}, {4, U'E'}, {5, U'F'}, {6, U'G'}, {7, U'H'}, {8, U'I'},
++        {9, U'J'}, {10, U'K'}, {11, U'L'}, {12, U'M'}, {13, U'N'}, {14, U'O'}, {15, U'P'}, {16, U'Q'}, {17, U'R'},
++        {18, U'S'}, {19, U'T'}, {20, U'U'}, {21, U'V'}, {22, U'W'}, {23, U'X'}, {24, U'Y'}, {25, U'Z'}, {26, U'\U0010FFFF'},
++    };
++    const char_lookup ascii_lower_sources[] = {
++        {0, U'a'}, {1, U'b'}, {2, U'c'}, {3, U'd'}, {4, U'e'}, {5, U'f'}, {6, U'g'}, {7, U'h'}, {8, U'i'},
++        {9, U'j'}, {10, U'k'}, {11, U'l'}, {12, U'm'}, {13, U'n'}, {14, U'o'}, {15, U'p'}, {16, U'q'}, {17, U'r'},
++        {18, U's'}, {19, U't'}, {20, U'u'}, {21, U'v'}, {22, U'w'}, {23, U'x'}, {24, U'y'}, {25, U'z'}, {26, U'\U0010FFFF'},
++    };
++    const char16_t ascii_lower_chars[] = u"abcdefghijklmnopqrstuvwxyz";
++    const char16_t ascii_upper_chars[] = u"ABCDEFGHIJKLMNOPQRSTUVWXYZ";
++
++    const mapper mapper::case_fold(ascii_upper_sources, 27, ascii_lower_chars);
++    const mapper mapper::to_lower_case(ascii_upper_sources, 27, ascii_lower_chars);
++    const mapper mapper::to_upper_case(ascii_lower_sources, 27, ascii_upper_chars);
++
++    extern const char16_t whitespaces[] = 
++        u"\u0009\u000A\u000B\u000C\u000D\u0020\u0085\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006"
++        u"\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000";
++
++    extern const char32_t max_props_char = U'\u007F';
++    extern const uint8_t props_stage1[] = { 0 };
++    extern const uint8_t props_stage2[] = {
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x08, 0x00, 0x00, 0x08, 0x00,
++        0x15, 0x55, 0x55, 0x55, 0x55, 0x55, 0x54, 0x08, 0x95, 0x55, 0x55, 0x55, 0x55, 0x55, 0x54, 0x00,
++    };
++#else
+ 
+     const char_lookup folding_source_chars[] = {
+         {0 ,U'\u0041'}, {1 ,U'\u0042'}, {2 ,U'\u0043'}, {3 ,U'\u0044'}, {4 ,U'\u0045'}, {5 ,U'\u0046'}, {6 ,U'\u0047'}, {7 ,U'\u0048'}, {8 ,U'\u0049'}, {9 ,U'\u004A'}, {10 ,U'\u004B'}, {11 ,U'\u004C'}, {12 ,U'\u004D'}, {13 ,U'\u004E'}, {14 ,U'\u004F'}, {15 ,U'\u0050'}, 
+@@ -833,5 +869,6 @@
+         sizeof(props_stage1) + 
+         sizeof(props_stage2);
+     static_assert(total_data_size == 37516);
++#endif // SYS_STRING_ASCII_ONLY
+ 
+ }
