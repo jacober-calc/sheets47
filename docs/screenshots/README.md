@@ -13,6 +13,10 @@ on calculator hardware.
 
 ![Edit history with undo and redo](history-0.1.0-3x.png)
 
+![Function categories](function-categories-0.1.0-3x.png)
+
+![Scientific function submenu and argument hint](scientific-functions-0.1.0-3x.png)
+
 Native files are 400 × 240; `-3x` files enlarge pixels without interpolation.
 Generate test PBM frames with `python3 -B tools/build.py host`, then run
 `python3 -B tools/export_screenshots.py`. The optional host viewer runs these

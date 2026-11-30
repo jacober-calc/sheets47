@@ -44,6 +44,7 @@ public:
     bool set(Cell, const std::string&);
     bool clear(Area);
     bool copy(Area, Cell);
+    bool capture(Area, std::vector<Record>&);
     bool paste(const std::vector<Record>&, Area, Cell);
     bool fill_down(Area);
     bool insert_row(unsigned);

@@ -8,6 +8,7 @@
 
 #include <list>
 #include <map>
+#include <stdexcept>
 
 using namespace Spreader;
 
@@ -146,6 +147,13 @@ auto Sheet::evaluate(FormulaCell * formulaCell, FormulaEvaluator & evaluator) ->
 void Sheet::reserveExtent(FormulaCell * formulaCell, Size newExtent) {
 
     const Point at = formulaCell->location();
+    #if SHEETS47_SMALL_GRID
+        // Refuse oversized output before allocating formula-extension cells.
+        if(newExtent.width>26 || newExtent.height>256 ||
+           at.x+newExtent.width>26 || at.y+newExtent.height>256 ||
+           uint64_t(newExtent.width)*newExtent.height>256)
+            throw std::runtime_error("Formula result exceeds A1:Z256 or 256 cells");
+    #endif
     Size oldExtent = formulaCell->extent();
     if (oldExtent == newExtent)
         return;
@@ -190,6 +198,10 @@ void Sheet::removeFormulaDependents(FormulaCell * formulaCell) {
     m_grid.modifyCells({.origin= at + Size{1, 0}, .size = {extent.width - 1, 1}}, ClearExtensionCell{});
     m_grid.modifyCells({.origin= at + Size{0, 1}, .size = {extent.width, extent.height - 1}}, ClearExtensionCell{});
     formulaCell->setExtent(Size{1, 1});
+}
+
+void Sheet::removeAllFormulaDependents() {
+    for(auto& formula:m_formulaCells)removeFormulaDependents(&formula);
 }
 
 
@@ -354,12 +366,17 @@ struct Sheet::CopyCell {
 
 void Sheet::copyCell(Point from, Rect to) {
 
+    // Grid transforms retain source/destination tile references. Removing an
+    // old owner's children inside that transform can invalidate those tiles.
+    // Rebuild calculated children only after all source copying has finished.
+    removeAllFormulaDependents();
     m_grid.transformCell(from, to, CopyCell{this});
     recalcIfNotSuspended();
 }
 
 void Sheet::copyCells(Rect from, Point to) {
 
+    removeAllFormulaDependents();
     m_grid.transformCells(from, to, CopyCell{this});
     recalcIfNotSuspended();
 }
@@ -578,7 +595,11 @@ struct Sheet::InsertionMoveCell {
 
 void Sheet::insertRows(SizeType y, SizeType count) {
 
-    //Unlike deletion here we first insert (skipping extensions), then adjust.  
+    // Remove calculated children before moving their owners. Otherwise an
+    // unchanged extent skips reservation at the new location during recalc.
+    removeAllFormulaDependents();
+
+    //Unlike deletion here we first insert (skipping extensions), then adjust.
     m_grid.insertRows(y, count, InsertionMoveCell{});
 
     for(auto it = m_formulaCells.begin(), end = m_formulaCells.end(); it != end; ++it) {
@@ -605,7 +626,11 @@ void Sheet::insertRows(SizeType y, SizeType count) {
 
 void Sheet::insertColumns(SizeType x, SizeType count) {
 
-    //Unlike deletion here we first insert (skipping extensions), then adjust.  
+    // Remove calculated children before moving their owners. Otherwise an
+    // unchanged extent skips reservation at the new location during recalc.
+    removeAllFormulaDependents();
+
+    //Unlike deletion here we first insert (skipping extensions), then adjust.
     m_grid.insertColumns(x, count, InsertionMoveCell{});
 
     for(auto it = m_formulaCells.begin(), end = m_formulaCells.end(); it != end; ++it) {

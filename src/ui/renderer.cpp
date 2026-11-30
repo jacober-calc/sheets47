@@ -46,14 +46,13 @@ void Canvas::rect(int x,int y,int w,int h,bool black){
 }
 void Canvas::outline(int x,int y,int w,int h,int weight){rect(x,y,w,weight);rect(x,y+h-weight,w,weight);rect(x,y,weight,h);rect(x+w-weight,y,weight,h);}
 void Canvas::text(int x,int y,const std::string& text,int sx,int sy,bool inverted,int max_width){
-    int limit=std::min(400,x+max_width),origin=x;
+    int limit=std::min(400,x+max_width);
     for(char c:text){
         if(x+5*sx>limit)break;
         auto g=glyph(c);
         for(int col=0;col<5;++col)for(int row=0;row<7;++row)if(g[col]&(1u<<row))rect(x+col*sx,y+row*sy,sx,sy,!inverted);
         x+=6*sx;
     }
-    (void)origin;
 }
 void Renderer::worksheet(const Application& app){
     auto& c=canvas;
@@ -126,10 +125,26 @@ void Renderer::draw(const Application& app){
         for(unsigned row=0;row<5;++row)c.text(8,75+int(row)*18,draft.substr(std::min(size_t(row*31),draft.size()),31),2,2,false,384);
         c.text(8,169,app.mode==Mode::Alphabet?"F1-F6 INSERT; BSP ERASES":"ENTER SAVE CELL / EXIT CANCEL",1,2,false,384);
     }else if(app.mode==Mode::Functions){
-        c.rect(0,46,400,145,false);c.text(5,48,"FUNCTIONS - ENTER INSERTS",1,2);
-        for(unsigned i=0;i<9;++i){int x=i<5?6:204,y=69+int(i%5)*23;bool selected=i==app.function_index;
-            if(selected)c.rect(x-2,y-1,186,18);
-            c.text(x,y,app.functions[i],1,2,selected);}
+        c.rect(0,46,400,145,false);
+        bool categories=app.function_category<0;
+        unsigned index=categories?app.function_category_index:app.function_index;
+        auto category=FunctionCategory(categories?0:app.function_category);
+        unsigned count=categories?FunctionCategoryCount:function_count(category);
+        c.text(5,48,categories?"FUNCTIONS":std::string("FUNCTIONS > ")+FunctionCategories[app.function_category],1,2,false,390);
+        char position[32];std::snprintf(position,sizeof position,"%u/%u  UP/DN",index+1,count);
+        c.text(284,64,position,1,1,false,110);
+        unsigned first=(index/5)*5;
+        for(unsigned row=0;row<5 && first+row<count;++row){
+            unsigned i=first+row;int y=68+int(row)*18;bool selected=i==index;
+            if(selected)c.rect(4,y-1,266,16);
+            c.text(7,y,categories?FunctionCategories[i]:category_function(category,i).name,1,2,selected,260);
+        }
+        if(categories)c.text(5,164,"ENTER OPENS / BACK RETURNS TO EDIT",1,2,false,390);
+        else {
+            const auto& fn=category_function(category,index);
+            c.text(5,162,fn.signature,1,1,false,390);
+            c.text(5,176,fn.hint,1,1,false,390);
+        }
     }else if(app.mode==Mode::Help||app.mode==Mode::Info){
         c.rect(0,46,400,145,false);
         const char* help[]={"NAV: 8/2/4/6 MOVE; ENTER EDIT","EDIT: F1 ABC; F2 REF; F3 FUNC","ABC: UP/DN BANK; F1-F6 LETTERS","FORM: =; REF INSERTS A1 ADDRESS","RANGE: MOVE THEN COPY OR FILLDN","FILE: SAVE / OPEN / NEW / DEMO","MORE: >> THEN >> UNDO / REDO","SHIFT+0 SETUP; SHIFT+EXIT OFF"};

@@ -53,6 +53,17 @@ namespace Spreader {
                     if constexpr (std::is_same_v<T, String>) {
                         
                         if (auto rect = context.names().parseArea(val, context.grid().size())) {
+                            #if SHEETS47_SMALL_GRID
+                                // Text-generated references bypass the adapter's
+                                // direct-reference validation. Bound them here.
+                                if(rect->origin.x>=26 || rect->origin.y>=256 ||
+                                   rect->size.width>26-rect->origin.x ||
+                                   rect->size.height>256-rect->origin.y){
+                                    context.returnedValue=Error::InvalidReference;
+                                    context.returnedExtent=Size{1,1};
+                                    return;
+                                }
+                            #endif
                             if (rect->size != Size{1, 1})
                                 context.returnedValue = *rect;
                             else

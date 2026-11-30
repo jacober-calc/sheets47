@@ -114,12 +114,13 @@ namespace Spreader {
         }
         
         auto copy(Point to) const -> CellPtr {
-            auto refs = m_references->adjustToCopy(to);
+            auto refs = m_references;
+            if(refs)refs=refs->adjustToCopy(to);
             return CellPtr(new FormulaCell(m_formula, refs, to, m_generation));
         }
 
         void move(Point to)  {
-            m_references = m_references->adjustToMove(m_location, to);
+            if(m_references)m_references = m_references->adjustToMove(m_location, to);
             m_location = to;
         }
 

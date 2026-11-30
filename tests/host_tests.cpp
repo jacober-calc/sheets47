@@ -4,6 +4,7 @@
 #include "platform/host/files.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -78,10 +79,10 @@ static void formulas(){
     require(w.display({8,0})=="9.13","nested formula result");
     const std::pair<const char*,const char*> functions[]={{"=AVERAGE(1,2,3)","2"},{"=MIN(1,2)","1"},{"=MAX(1,2)","2"},{"=COUNT(1,2)","2"},{"=ROUNDUP(1.21,1)","1.3"},{"=ROUNDDOWN(1.29,1)","1.2"}};
     for(auto [formula,expected]:functions){require(w.set({8,0},formula),"offered function accepted");require(w.display({8,0})==expected,"offered function calculates");}
-    require(!w.set({8,0},"=SQRT(81)")&&!w.set({8,0},"=ABS(-9)"),"unimplemented upstream functions are not offered");
+    require(w.set({8,0},"=SQRT(81)+ABS(-9)")&&w.display({8,0})=="18","scientific additions use Spreader");
     require(w.set({9,0},"=1/0"),"error-valued formula retained");require(w.display({9,0})=="#DIV/0!","division error visible");
     require(w.set({9,1},"=SUM("),"invalid syntax remains editable");require(w.display({9,1})[0]=='#',"syntax error visible");
-    require(!w.set({9,1},"=NOW()"),"unsupported volatile function rejected");
+    require(!w.set({9,1},"=UNKNOWN(1)"),"unknown function rejected");
     require(!w.set({9,1},"=SUM(A:A)"),"unbounded column range rejected");
     require(!w.set({9,1},"=SUM(1:2)"),"unbounded row range rejected");
     require(!w.set({9,1},"=A257"),"reference bound enforced");
@@ -90,6 +91,168 @@ static void formulas(){
     require(w.set({10,1},"=C11")&&w.set({10,2},"=B11"),"create circular dependency");
     require(w.display({10,1})[0]=='#',"cycle returns an error");
     std::puts("PASS formulas, dependency updates, cycles, errors, input limits");
+}
+static void function_catalog(){
+    struct Example { const char* name; const char* formula; const char* expected; };
+    static const Example examples[]={
+        {"ABS","=ABS(-9)","9"},
+        {"SQRT","=SQRT(81)","9"},
+        {"POWER","=POWER(2,10)","1024"},
+        {"INT","=INT(-1.2)","-2"},
+        {"TRUNC","=TRUNC(-1.29,1)","-1.2"},
+        {"MOD","=MOD(-3,2)","1"},
+        {"SIGN","=SIGN(-7)","-1"},
+        {"ROUND","=ROUND(9.125,2)","9.13"},
+        {"ROUNDUP","=ROUNDUP(-1.21,1)","-1.3"},
+        {"ROUNDDOWN","=ROUNDDOWN(-1.29,1)","-1.2"},
+        {"MROUND","=MROUND(13,5)","15"},
+        {"CEIL","=CEIL(13,5)","15"},
+        {"FLOOR","=FLOOR(13,5)","10"},
+        {"FACT","=FACT(5.9)","120"},
+        {"PI","=PI()","3.141592653589793"},
+        {"EXP","=EXP(1)","2.718281828459045"},
+        {"LN","=LN(EXP(2))","2"},
+        {"LOG","=LOG(8,2)","3"},
+        {"LOG10","=LOG10(1000)","3"},
+        {"SIN","=SIN(RADIANS(30))","0.5"},
+        {"COS","=COS(PI())","-1"},
+        {"TAN","=TAN(PI()/4)","1"},
+        {"ASIN","=DEGREES(ASIN(0.5))","30"},
+        {"ACOS","=ACOS(1)","0"},
+        {"ATAN","=DEGREES(ATAN(1))","45"},
+        {"ATAN2","=DEGREES(ATAN2(-1,1))","135"},
+        {"SINH","=SINH(1)","1.1752011936438014"},
+        {"COSH","=COSH(1)","1.5430806348152437"},
+        {"TANH","=TANH(1)","0.7615941559557649"},
+        {"ASINH","=ASINH(1)","0.881373587019543"},
+        {"ACOSH","=ACOSH(2)","1.3169578969248166"},
+        {"ATANH","=ATANH(0.5)","0.5493061443340548"},
+        {"DEGREES","=DEGREES(PI())","180"},
+        {"RADIANS","=RADIANS(180)","3.141592653589793"},
+        {"SUM","=SUM(A1:A3)","6"},
+        {"SUMIF","=SUMIF(A1:A3,\">1\",B1:B3)","50"},
+        {"AVERAGE","=AVERAGE(A1:A3)","2"},
+        {"AVERAGEA","=AVERAGEA(1,TRUE,0)","0.6666666666666666"},
+        {"AVERAGEIF","=AVERAGEIF(A1:A3,\">1\",B1:B3)","25"},
+        {"MIN","=MIN(A1:A3)","1"},
+        {"MINA","=MINA(2,FALSE)","0"},
+        {"MAX","=MAX(A1:A3)","3"},
+        {"MAXA","=MAXA(0,TRUE)","1"},
+        {"COUNT","=COUNT(A1:A3)","3"},
+        {"COUNTA","=COUNTA(A1:A3,\"text\")","4"},
+        {"STDEV.S","=STDEV.S(A1:A3)","1"},
+        {"STDEV.P","=STDEV.P(A1:A3)","0.816496580927726"},
+        {"STDEV","=STDEV(A1:A3)","1"},
+        {"STDEVP","=STDEVP(A1:A3)","0.816496580927726"},
+        {"STDEVA","=STDEVA(1,2,3)","1"},
+        {"STDEVPA","=STDEVPA(1,2,3)","0.816496580927726"},
+        {"IF","=IF(2>1,7,9)","7"},
+        {"AND","=AND(TRUE,1)","TRUE"},
+        {"OR","=OR(FALSE,TRUE)","TRUE"},
+        {"NOT","=NOT(FALSE)","TRUE"},
+        {"XOR","=XOR(TRUE,FALSE)","TRUE"},
+        {"SWITCH","=SWITCH(2,1,\"one\",2,\"two\",\"other\")","two"},
+        {"CONCAT","=CONCAT(\"a\",A1:A3)","a123"},
+        {"CONCATENATE","=CONCATENATE(\"a\",\"b\")","ab"},
+        {"LEFT","=LEFT(\"abcd\",2)","ab"},
+        {"RIGHT","=RIGHT(\"abcd\",2)","cd"},
+        {"MID","=MID(\"abcd\",2,2)","bc"},
+        {"LEN","=LEN(\"abcd\")","4"},
+        {"FIND","=FIND(\"b\",\"abcd\")","2"},
+        {"REPLACE","=REPLACE(\"abcd\",2,2,\"Z\")","aZd"},
+        {"SUBSTITUTE","=SUBSTITUTE(\"aba\",\"a\",\"x\")","xbx"},
+        {"TRIM","=TRIM(\" a   b \")","a b"},
+        {"UPPER","=UPPER(\"abc\")","ABC"},
+        {"LOWER","=LOWER(\"ABC\")","abc"},
+        {"DATE","=DATE(2024,1,1)","45292"},
+        {"DATEDIF","=DATEDIF(DATE(2024,1,1),DATE(2024,2,1),\"D\")","31"},
+        {"DAYS","=DAYS(DATE(2024,2,1),DATE(2024,1,1))","31"},
+        {"EDATE","=EDATE(DATE(2024,1,1),1)","45323"},
+        {"EOMONTH","=EOMONTH(DATE(2024,1,1),1)","45351"},
+        {"DAY","=DAY(DATE(2024,2,29))","29"},
+        {"MONTH","=MONTH(DATE(2024,2,29))","2"},
+        {"YEAR","=YEAR(DATE(2024,2,29))","2024"},
+        {"WEEKDAY","=WEEKDAY(DATE(2024,1,1),2)","1"},
+        {"WEEKNUM","=WEEKNUM(DATE(2024,1,1),2)","1"},
+        {"ISOWEEKNUM","=ISOWEEKNUM(DATE(2024,1,1))","1"},
+        {"TIME","=TIME(12,0,0)","0.5"},
+        {"HOUR","=HOUR(TIME(12,34,56))","12"},
+        {"MINUTE","=MINUTE(TIME(12,34,56))","34"},
+        {"SECOND","=SECOND(TIME(12,34,56))","56"},
+        {"TODAY","=YEAR(TODAY())>=2020","TRUE"},
+        {"NOW","=NOW()>=TODAY()","TRUE"},
+        {"VLOOKUP","=VLOOKUP(2,A1:B3,2,FALSE)","20"},
+        {"HLOOKUP","=HLOOKUP(10,A1:B3,2,FALSE)","20"},
+        {"INDEX","=INDEX(A1:B3,2,2)","20"},
+        {"MATCH","=MATCH(2,A1:A3,0)","2"},
+        {"CHOOSE","=CHOOSE(2,\"a\",\"b\")","b"},
+        {"ADDRESS","=ADDRESS(2,2)","$B$2"},
+        {"ROW","=ROW(A3)","3"},
+        {"COLUMN","=COLUMN(B1)","2"},
+        {"INDIRECT","=INDIRECT(\"B2\")","20"},
+        {"TRANSPOSE","=TRANSPOSE(A1:A3)","1"},
+        {"ISBLANK","=ISBLANK(Y255)","TRUE"},
+        {"ISNUMBER","=ISNUMBER(1)","TRUE"},
+        {"ISTEXT","=ISTEXT(\"abc\")","TRUE"},
+        {"ISNONTEXT","=ISNONTEXT(1)","TRUE"},
+        {"ISLOGICAL","=ISLOGICAL(TRUE)","TRUE"},
+        {"ISERROR","=ISERROR(1/0)","TRUE"},
+        {"ISERR","=ISERR(1/0)","TRUE"},
+        {"ISNA","=ISNA(MATCH(9,A1:A3,0))","TRUE"},
+        {"ISEVEN","=ISEVEN(4)","TRUE"},
+        {"ISODD","=ISODD(3)","TRUE"},
+        {"ERROR.TYPE","=ERROR.TYPE(1/0)","2"},
+    };
+    require(std::size(examples)==FunctionCount,"every catalog function has an independent example");
+    Workbook w;require(w.replace({{{0,0},Format::General,"1"},{{1,0},Format::General,"2"},{{2,0},Format::General,"3"},
+        {{0,1},Format::General,"10"},{{1,1},Format::General,"20"},{{2,1},Format::General,"30"}}),"function example fixture");
+    bool all_examples=true;
+    for(const auto& example:examples){
+        require(find_function(example.name)!=nullptr,"example belongs to exposed catalog");
+        bool accepted=w.set({9,4},example.formula);
+        std::string actual=w.display({9,4});
+        char* end=nullptr;double expected=std::strtod(example.expected,&end);
+        bool numeric=end!=example.expected && *end==0;
+        char* actual_end=nullptr;double value=std::strtod(actual.c_str(),&actual_end);
+        bool matches=numeric?(actual_end!=actual.c_str() && *actual_end==0 && std::isfinite(value) &&
+            std::fabs(value-expected)<=1e-12*std::max(1.,std::fabs(expected))):actual==example.expected;
+        if(!accepted||!matches)std::cerr<<"Function "<<example.name<<" got "<<actual<<" expected "<<example.expected<<" error "<<w.error()<<'\n';
+        all_examples=all_examples&&accepted&&matches;
+    }
+    require(all_examples,"all catalog examples calculate expected values");
+    bool unique_names=true;
+    for(unsigned i=0;i<FunctionCount;++i)for(unsigned j=0;j<i;++j)
+        unique_names=unique_names&&std::string_view(Functions[i].name)!=Functions[j].name;
+    require(unique_names,"catalog function names are unique");
+    const std::pair<const char*,const char*> edges[]={
+        {"=SQRT(-1)","#NUM!"},{"=LN(0)","#NUM!"},{"=LOG(-1)","#NUM!"},{"=LOG(8,1)","#DIV/0!"},
+        {"=POWER(0,-1)","#DIV/0!"},{"=POWER(-2,0.5)","#NUM!"},{"=ATAN2(0,0)","#DIV/0!"},
+        {"=ASIN(2)","#NUM!"},{"=ACOS(-2)","#NUM!"},{"=ACOSH(0)","#NUM!"},{"=ATANH(1)","#NUM!"},
+        {"=EXP(1000)","#NUM!"},{"=FACT(-1)","#NUM!"},{"=FACT(171)","#NUM!"},{"=FACT(0)","1"},
+        {"=TRUNC(-12.8)","-12"},{"=TRUNC(1234,-2)","1200"},{"=TRUNC(1234,-999)","0"},
+        {"=TRUNC(1.25,999)","1.25"},{"=LOG(100)","2"},{"=SQRT(1/0)","#DIV/0!"},
+        {"=ABS(\"bad\")","#VALUE!"},{"=IF(FALSE,SQRT(-1),7)","7"},
+        {"=SUMIF(A1:A3,\">9\")","0"},{"=MATCH(9,A1:A3,0)","#N/A"},
+        {"=LEFT(\"abc\",-1)","#VALUE!"},{"=ISERR(MATCH(9,A1:A3,0))","FALSE"},{"=ISNA(#N/A)","TRUE"},
+        {"=INDIRECT(\"AA1\")","#REF!"},{"=INDIRECT(\"A257\")","#REF!"},
+        {"=sqrt(81)+log10(100)","11"},{"=STDEV.S(A1:A3)+ERROR.TYPE(1/0)","3"},
+        {"=SUM($A$1:A$3)","6"}
+    };
+    for(auto [formula,expected]:edges){
+        bool ok=w.set({9,4},formula);auto actual=w.display({9,4});
+        if(!ok||actual!=expected)std::cerr<<formula<<" got "<<actual<<" expected "<<expected<<'\n';
+        require(ok&&actual==expected,"function domain, optional arguments and errors");
+    }
+    for(auto formula:{"=PI(1)","=SQRT()","=LOG(1,2,3)"})
+        require(w.set({9,4},formula)&&w.display({9,4}).starts_with('#'),"wrong argument count is a visible formula error");
+    auto before=w.records();auto revision=w.revision();
+    require(!w.set({9,4},"=NOTAFUNCTION(1)")&&w.records()==before&&w.revision()==revision,"unknown function rejection is atomic");
+    require(w.set({9,4},"=SQRT(A1)+SUMIF(A1:A3,\">1\")"),"mixed scientific/upstream formula");
+    require(w.set({0,0},"16")&&w.display({9,4})=="25","scientific and conditional dependencies recalculate");
+    require(w.copy({{9,4},{9,4}},{10,4}),"copy new function formula");
+    require(compact(w.input({10,4}))=="=SQRT(A2)+SUMIF(A2:A4,\">1\")","Spreader rewrites new function references");
+    require(w.insert_row(0)&&w.erase_row(0)&&w.undo()&&w.redo(),"new functions participate in structural history");
+    std::puts("PASS all 107 catalog examples, scientific domains, optional arguments, errors and dependencies");
 }
 static void edits(){
     Workbook w;require(w.demo(),"edit fixture");require(w.copy({{1,3},{1,3}},{2,3}),"copy formula");
@@ -125,7 +288,7 @@ static void capacity(){
     Workbook chain;require(chain.replace(data),"128-cell forward dependency chain");require(chain.display({127,0})=="128","forward chain result");
     for(unsigned i=0;i<128;++i)data[i].input=i==127?"1":"=A"+std::to_string(i+2)+"+1";
     require(chain.replace(data),"128-cell reverse dependency chain");require(chain.display({0,0})=="128","reverse chain result");
-    Workbook scalar;require(!scalar.set({0,0},"=B1:B3"),"array/spill expression rejected");
+    Workbook scalar;require(scalar.set({0,0},"=B1:B3"),"bounded range output supported");
     require(scalar.set({0,0},"=81^0.5")&&scalar.display({0,0})=="9","power expression");
     require(scalar.set({1,0},"=A256"),"last-row reference fixture");auto before=scalar.generation();
     require(!scalar.insert_row(0)&&scalar.generation()==before,"reference shifted beyond application bounds rejected");
@@ -154,7 +317,7 @@ static void history(){
     require(w.clear({{1,0},{3,3}}),"clear history fixture");
     require(w.undo()&&w.display({1,3})=="7.50","clear undo restores records");
     auto revision=w.revision();auto before=w.records();auto undo=w.undo_count(),redo=w.redo_count();
-    require(!w.set({0,0},"=NOW()")&&w.revision()==revision&&w.records()==before,"rejected edit preserves state and revision");
+    require(!w.set({0,0},"=UNKNOWN()")&&w.revision()==revision&&w.records()==before,"rejected edit preserves state and revision");
     require(w.undo_count()==undo&&w.redo_count()==redo,"rejected edit preserves both history directions");
     require(w.set({0,0},w.input({0,0}))&&w.revision()==revision&&w.redo_count()==redo,"same input preserves redo branch");
     require(w.clear({{250,25},{255,25}})&&w.revision()==revision,"empty clear creates no history entry");
@@ -314,6 +477,179 @@ static void history_application(){
     require(menu_page(Menu::History)->section==MenuSection::Onsheets,"history registered as onsheet functionality");
     std::puts("PASS saved revision identity, no-write undo/redo, menu parents, failed Save/Open and successful Open history reset");
 }
+static void function_menus(){
+    MemoryFiles files;Storage storage(files);Application app(storage);Renderer renderer;RecordingDisplay display;
+    require(app.start(),"function-menu startup");unsigned visited=0;
+    app.handle({Key::F3});require(app.editor=="=","formula entry before function menu");
+    for(unsigned category=0;category<FunctionCategoryCount;++category){
+        app.handle({Key::F3});require(app.mode==Mode::Functions&&app.function_category<0,"FUNC opens categories");
+        app.function_category_index=0;
+        for(unsigned n=0;n<category;++n)app.handle({Key::Down});
+        app.handle({Key::Enter});require(app.function_category==int(category),"ENTER opens chosen category");
+        if(category==1){renderer.draw(app);picture(renderer,output("scientific-functions.pbm"));}
+        auto count=function_count(FunctionCategory(category));
+        app.handle({Key::Up});require(app.function_index==count-1,"function list wraps up");
+        app.handle({Key::Down});require(app.function_index==0,"function list wraps down");
+        for(unsigned n=0;n<count;++n){
+            const auto& fn=category_function(FunctionCategory(category),n);
+            require(app.function_index==n,"every categorized function is reachable");
+            app.editor="=1+";app.edit_cursor=3;
+            app.handle({Key::F1});
+            auto text=std::string(fn.name)+(std::string_view(fn.signature).ends_with("()")?"()":"(");
+            require(app.mode==Mode::Editor&&app.editor=="=1+"+text,"INSERT preserves draft and uses correct parentheses");
+            require(std::string(app.status)==fn.signature,"inserted function shows its argument signature");
+            app.handle({Key::F3}); // Categories again; ENTER restores the same selected category.
+            app.handle({Key::Enter});
+            for(unsigned move=0;move<n+1;++move)app.handle({Key::Down});
+            ++visited;
+        }
+        app.handle({Key::F6});require(app.mode==Mode::Functions&&app.function_category<0,"BACK returns to parent category list");
+        app.handle({Key::F6});require(app.mode==Mode::Editor,"BACK returns to unchanged editor");
+    }
+    require(visited==FunctionCount,"all catalog entries inserted through menus");
+    app.handle({Key::F3});app.function_category_index=0;renderer.draw(app);picture(renderer,output("function-categories.pbm"));
+    renderer.present(display);renderer.draw(app);require(renderer.present(display)==0,"function picker has no idle redraw");
+    app.handle({Key::F6});app.editor="=SUM(1";app.edit_cursor=app.editor.size();
+    app.handle({Key::Shift});require(std::string(app.softkeys()[3])==","&&std::string(app.softkeys()[4])=="\"","SHIFT exposes comma and quote");
+    app.handle({Key::F4});app.handle({Key::Digit,'2'});app.handle({Key::F5});
+    require(app.editor=="=SUM(1,2)","comma shortcut and parentheses build a complete formula");
+    app.handle({Key::Enter});require(app.workbook.display({0,0})=="3","function edit commits");
+    app.handle({Key::F3});app.editor=std::string(MaxInput,'1');app.edit_cursor=app.editor.size();
+    app.handle({Key::F3});app.handle({Key::Enter});auto full=app.editor;
+    app.handle({Key::Enter});require(app.mode==Mode::Functions&&app.editor==full,"full draft stays intact in picker");
+    require(!app.prepare_setup(),"SETUP cannot discard a function draft");
+    app.handle({Key::F6});app.handle({Key::F6});app.handle({Key::Exit});
+    require(files.writes==0,"browsing/inserting/canceling function drafts does not write storage");
+    std::puts("PASS categorized function menus, all insertions, hints, Back, input bounds and argument shortcuts");
+}
+static void function_spills(){
+    Workbook w;require(w.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"}}),"spill fixture");
+    require(w.set({0,2},"=TRANSPOSE($A$1:$A$2)")&&w.display({0,2})=="2"&&w.display({0,3})=="3","TRANSPOSE fills bounded output");
+    auto revision=w.revision();
+    require(!w.set({0,3},"7")&&!w.clear({{0,3},{0,3}})&&w.revision()==revision,"spill children cannot be overwritten or cleared independently");
+    require(w.set({1,0},"8")&&w.display({0,3})=="8","spill dependency updates");
+    require(w.copy({{0,2},{0,2}},{2,2})&&w.display({2,3})=="8","copy spill owner");
+    require(w.records().size()==4&&w.input({2,3}).empty(),"spill results are not materialized as sources");
+    require(w.insert_row(0)&&w.erase_row(0)&&w.display({2,3})=="8","row edits preserve spill ownership");
+    require(w.undo()&&w.redo()&&w.display({2,3})=="8","spill history reconstructs results");
+    MemoryFiles files;Storage storage(files);ViewState view;require(storage.save(w,view),"save spill workbook");
+    Workbook restored;require(storage.load(restored,view)==LoadResult::Loaded&&restored.records()==w.records()&&restored.display({2,3})=="8","restore spill from formulas only");
+    auto before=w.records();revision=w.revision();
+    require(!w.set({5,25},"=TRANSPOSE(A1:A2)")&&w.records()==before&&w.revision()==revision,"out-of-grid spill rejected atomically");
+    require(!w.set({5,4},"=A1:Z20")&&w.records()==before,"more than 256 output cells refused before allocation");
+    require(w.set({4,4},"=TRANSPOSE(A1:A2)")&&w.set({4,4},"=TRANSPOSE(A1)"),"shrinking spill removes old output");
+    require(w.display({4,5}).empty(),"obsolete spill cell cleared");
+    require(w.clear({{0,2},{0,2}})&&w.display({0,3}).empty(),"clearing owner removes result cells");
+    require(w.set({10,2},"occupied")&&w.set({10,1},"=TRANSPOSE(A1:A2)")&&w.display({10,1})=="#SPILL!"&&w.display({10,2})=="occupied","spill collision preserves occupied cells");
+    std::puts("PASS bounded spills, ownership, recalculation, structural history, persistence and limits");
+}
+static void spill_transforms(){
+    Workbook constants;require(constants.set({0,0},"=SUM(1,2)"),"reference-free formula fixture");
+    require(constants.copy({{0,0},{0,0}},{1,0})&&constants.display({1,0})=="3","copy formulas without a reference table");
+    require(constants.fill_down({{0,0},{3,0}})&&constants.display({3,0})=="3","fill formulas without a reference table");
+
+    Workbook vertical;
+    require(vertical.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"},
+        {{2,0},Format::General,"4"},{{3,0},Format::General,"5"},
+        {{7,2},Format::General,"=$A$1:$A$4"}}),"cross-tile vertical result fixture");
+    require(vertical.fill_down({{7,2},{8,2}}),"fill across an existing vertical result");
+    require(vertical.display({7,2})=="#SPILL!"&&vertical.display({8,2})=="2"&&vertical.display({11,2})=="5",
+        "overlapping result owners report collision and regenerate their children");
+    require(vertical.undo()&&vertical.display({8,2})=="3"&&vertical.redo()&&vertical.display({8,2})=="2",
+        "overlapping fill participates in source-only history");
+    require(vertical.copy({{8,2},{11,2}},{15,5})&&vertical.display({18,5})=="5","cross-tile result copy remains dynamic");
+    require(vertical.records().size()==7,"copy/fill do not materialize calculated children");
+    Workbook horizontal;
+    require(horizontal.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"},{{2,0},Format::General,"4"},
+        {{0,2},Format::General,"=TRANSPOSE($A$1:$A$3)"}}),"horizontal result fixture");
+    require(horizontal.fill_down({{0,2},{2,3}})&&horizontal.display({2,4})=="4"&&horizontal.records().size()==6,
+        "fill of horizontal results keeps formula owners and regenerated children");
+    for(bool c_heap:{false,true})for(unsigned operation=0;operation<2;++operation){
+        bool succeeded=false;unsigned failures=0;
+        for(long n=0;n<500;++n){
+            Workbook w;require(w.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"},
+                {{0,2},Format::General,"=$A$1:$A$2"}}),"result transform allocation fixture");
+            auto before=w.records();auto revision=w.revision();
+            if(c_heap)c_fail_after=n;else fail_after=n;
+            bool ok=operation?w.copy({{0,2},{1,2}},{8,4}):w.fill_down({{0,2},{1,2}});
+            fail_after=c_fail_after=-1;
+            if(ok){succeeded=true;break;}
+            ++failures;
+            require(w.records()==before&&w.revision()==revision&&w.display({1,2})=="3",
+                "result transform allocation failure preserves the old engine and sources");
+            require(w.set({10,10},"7"),"workbook survives failed result transform");
+        }
+        require(succeeded&&failures>0,"result transform failure sweep reaches success");
+    }
+    std::puts("PASS overlapping/cross-tile result transforms, source-only history and C++/C rollback");
+}
+static void clipboard_safety(){
+    Workbook w;
+    require(w.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"},
+        {{0,2},Format::General,"=TRANSPOSE($A$1:$A$2)"},{{4,5},Format::General,"99"}}),"clipboard result fixture");
+    auto before=w.records();auto revision=w.revision();
+    require(!w.copy({{0,3},{0,3}},{4,5})&&w.records()==before&&w.revision()==revision,
+        "copying only a calculated child cannot erase the destination");
+    std::vector<Record> captured;
+    require(w.capture({{0,0},{0,0}},captured),"capture previous clipboard");auto previous=captured;
+    require(!w.capture({{0,3},{0,3}},captured)&&captured==previous,"failed partial-result capture preserves previous clipboard");
+    require(!w.paste(captured,{{0,0},{0,0}},{0,3})&&w.records()==before,"paste cannot replace a calculated child without its owner");
+    require(w.capture({{0,2},{0,3}},captured)&&captured.size()==1,"copying an owned result range retains its formula only");
+    require(w.paste(captured,{{0,2},{0,3}},{2,2})&&w.display({2,3})=="3","complete result-range paste reconstructs calculated output");
+    before=w.records();revision=w.revision();
+    Area reversed{{2,2},{1,1}},outside{{0,0},{256,1}};
+    for(auto area:{reversed,outside}){
+        require(!w.capture(area,captured)&&!w.copy(area,{4,5})&&!w.fill_down(area)&&
+            !w.paste(captured,area,{4,5})&&!w.clear(area)&&!w.set_format(area,Format::Fixed2),
+            "malformed ranges are rejected before reaching Spreader");
+        require(w.records()==before&&w.revision()==revision,"malformed-range rejection preserves state");
+    }
+    require(w.display({65535,255})=="#REF!"&&!w.numeric({65535,255}),"out-of-grid reads are bounded");
+    MemoryFiles files;Storage store(files);Application app(store);require(app.start(),"clipboard UI startup");
+    require(app.workbook.replace({{{0,0},Format::General,"2"},{{1,0},Format::General,"3"},
+        {{0,2},Format::General,"=TRANSPOSE($A$1:$A$2)"},{{4,5},Format::General,"99"}}),"clipboard UI fixture");
+    app.handle({Key::F2});app.handle({Key::F1}); // Copy A1.
+    app.view.active={0,3};app.handle({Key::F1}); // Unsupported child-only copy.
+    require(std::string(app.status).find("formula cell")!=std::string::npos,"unsupported copy explains how to include the owner");
+    app.view.active={4,5};app.handle({Key::F2});
+    require(app.workbook.display({4,5})=="2"&&app.workbook.display({0,3})=="3","UI failed copy retains the previous clipboard and result");
+    for(bool c_heap:{false,true}){
+        bool succeeded=false;unsigned failures=0;
+        for(long n=0;n<300;++n){
+            Workbook source;require(source.demo(),"capture allocation fixture");
+            std::vector<Record> clipboard={{{0,0},Format::General,"previous"}};auto saved=clipboard;
+            if(c_heap)c_fail_after=n;else fail_after=n;
+            bool ok=source.capture({{0,0},{5,3}},clipboard);fail_after=c_fail_after=-1;
+            if(ok){succeeded=true;break;}
+            ++failures;require(clipboard==saved,"capture allocation failure preserves previous clipboard");
+            require(source.display({5,3})=="18.50","capture allocation failure preserves worksheet");
+        }
+        require(succeeded&&failures>0,"capture fault sweep reaches success after injected failures");
+    }
+    std::puts("PASS clipboard atomicity, partial result-range guards, malformed bounds and capture allocation failures");
+}
+static void extended_function_failures(){
+    unsigned failures=0;
+    for(auto formula:{"=UPPER(\"a moderately long string for an allocation\")","=ADDRESS(12,3)",
+        "=SUMIF(B2:B4,\">2\",D2:D4)","=VLOOKUP(3,B2:D4,3,FALSE)","=INDIRECT(\"B2\")",
+        "=SQRT(SUM(B2:B4))+SIN(PI()/4)","=TRANSPOSE(B2:B4)","=DATE(2024,2,29)"}){
+        const std::string input(formula); // Allocate caller-owned input before injection.
+        for(bool c_heap:{false,true}){
+            bool succeeded=false;
+            for(long n=0;n<2000;++n){
+                Workbook w;require(w.demo(),"extended allocation fixture");auto before=w.records();auto revision=w.revision();
+                if(c_heap)c_fail_after=n;else fail_after=n;
+                bool ok=w.set({10,4},input);fail_after=c_fail_after=-1;
+                if(ok){succeeded=true;break;}
+                ++failures;
+                require(w.records()==before&&w.revision()==revision&&w.display({5,3})=="18.50","extended function allocation failure preserves worksheet");
+                require(w.set({10,5},"7"),"worksheet usable after extended function failure");
+            }
+            require(succeeded,"extended function allocation sweep reaches success");
+        }
+    }
+    std::printf("PASS %u extended-function C++/C allocation failure points\n",failures);
+}
 static Event named_key(const std::string& name){
     if(name.size()==2&&name[0]=='F'&&name[1]>='1'&&name[1]<='6')return {Key(int(Key::F1)+name[1]-'1')};
     if(name.size()==1&&name[0]>='0'&&name[0]<='9')return {Key::Digit,name[0]};
@@ -329,6 +665,11 @@ static int repl(const std::string& root){
         if(command.starts_with("key "))app.handle(named_key(command.substr(4)));
         else if(command.starts_with("text "))for(char c:command.substr(5))app.handle({Key::Character,c});
         else if(command.starts_with("frame ")){renderer.draw(app);picture(renderer,command.substr(6));}
+        else if(command.starts_with("evaluate ")){
+            Workbook candidate;candidate.replace({{{0,0},Format::General,"1"},{{1,0},Format::General,"2"},{{2,0},Format::General,"3"},{{0,1},Format::General,"10"},{{1,1},Format::General,"20"},{{2,1},Format::General,"30"}});
+            if(candidate.set({9,4},command.substr(9)))std::cout<<"VALUE\t"<<candidate.display({9,4})<<'\n';
+            else std::cout<<"REJECT\t"<<candidate.error()<<'\n';
+        }
         else if(command.starts_with("value ")){Cell c;if(parse_address(command.substr(6),c))std::cout<<app.workbook.display(c)<<'\n';}
         else if(command=="save")app.save();
         std::cout<<"OK\n"<<std::flush;
@@ -338,8 +679,9 @@ static int repl(const std::string& root){
 unsigned dmcp5_tests();
 int main(int argc,char** argv){
     std::set_terminate([](){fail_after=-1;c_fail_after=-1;void* frames[64];int n=backtrace(frames,64);backtrace_symbols_fd(frames,n,2);std::_Exit(2);});
+    std::setvbuf(stdout,nullptr,_IOLBF,0);
     if(argc>=2&&std::string(argv[1])=="--repl")return repl(argc>=3?argv[2]:"build/host/SHEETS47");
-    auto start=std::chrono::steady_clock::now();formulas();edits();capacity();history();history_allocation_failures();auto failures=allocation_failures();auto c_failures=c_allocation_failures();storage();application();history_application();checks+=dmcp5_tests();
+    auto start=std::chrono::steady_clock::now();formulas();function_catalog();edits();capacity();history();history_allocation_failures();auto failures=allocation_failures();auto c_failures=c_allocation_failures();storage();application();history_application();function_menus();function_spills();spill_transforms();clipboard_safety();extended_function_failures();checks+=dmcp5_tests();
     double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     std::ofstream report(output("validation.json"));
     report<<"{\n  \"checks\": "<<checks<<",\n  \"allocation_failure_points\": "<<failures<<",\n  \"c_allocation_failure_points\": "<<c_failures<<",\n  \"host_test_ms\": "<<ms<<",\n  \"host_cpp_peak_live_bytes\": "<<peak_bytes<<",\n  \"note\": \"Host only; peak-byte instrumentation excludes direct libc allocations and target heap/stack. C fault injection wraps project malloc/realloc calls, not hidden calls inside precompiled shared libraries.\"\n}\n";

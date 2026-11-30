@@ -1,6 +1,7 @@
 // Original Sheets47 code, MIT license.
 #pragma once
 #include "engine/workbook.hpp"
+#include "engine/functions.hpp"
 #include "storage/storage.hpp"
 #include "menus.hpp"
 #include <array>
@@ -37,11 +38,12 @@ public:
     std::string editor;
     size_t edit_cursor=0;
     unsigned function_index=0;
+    int function_category=-1; // -1: category list, otherwise a FunctionCategory.
+    unsigned function_category_index=0;
     unsigned alphabet_bank=0;
     bool shifted=false;
     char status[96]{};
     char memory_info[64]{};
-    static constexpr std::array<const char*,9> functions{"SUM","AVERAGE","MIN","MAX","COUNT","IF","ROUND","ROUNDUP","ROUNDDOWN"};
 private:
     Storage& storage_;
     uint64_t saved_revision_=0;

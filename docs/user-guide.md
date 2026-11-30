@@ -1,9 +1,9 @@
 # sheets47 0.1.0: first-version guide
 
 This is the first functional implementation, for standalone DMCP5 operation on
-DM42n and DM32. Its graphical cell grid follows the agreed worksheet concept.
+the DM32. The "47" name refers only to its layout resemblance to C47/R47.
 The same commands, renderer, and Spreader backend can be exercised on a host.
-Read the validation record before treating either hardware target as tested.
+Read the validation record for the current build's DM32 test status.
 
 ## Program and user files
 
@@ -13,8 +13,7 @@ no separate QSPI resource package and no C47/R47 runtime dependency.
 
 The current `.pg5` header explicitly requires the **DM32** system keymap
 (`0x32334d44`), matching the native DM32 application. It no longer accepts any
-keymap via a wildcard. The project also targets DM42n, but this packaged build
-is prepared for DM32. The change does not replace the device's installed keymap.
+keymap via a wildcard. DM42n support would require separate work and validation. The change does not replace the device's installed keymap.
 
 Use the supported DMCP5 program-loading procedure after backing up the device
 and retaining the normal calculator program and a known restoration procedure.
@@ -43,8 +42,17 @@ through their DMCP key codes; actual overlays require hardware verification.
 - REF lets you navigate the grid and insert a cell address with ENTER. Return
   to REF for another endpoint when constructing a range; `:` and `$` are also
   available from the symbol palette.
-- FUNC inserts one of the supported function names and an opening parenthesis.
-  The editor's `(` and `)` softkeys and arithmetic keys complete the expression.
+- FUNC opens function categories. UP/DOWN or 8/2 selects a category; ENTER or
+  OPEN enters it. Select a function and press ENTER or INSERT. The list scrolls
+  and shows the selected function's arguments and a short explanation. BACK/EXIT
+  returns one level, preserving your draft. Insertion adds `NAME(`, or `NAME()`
+  for functions without arguments, at the current editor position.
+- In the editor, SHIFT then F4 inserts a comma between arguments; SHIFT then F5
+  inserts a double quote for text arguments. The softkey labels show these
+  choices while SHIFT is active. F4/F5 normally insert `(` and `)`.
+- Physical digit and arithmetic keys enter numbers/operators while editing.
+  Printed scientific labels do not invoke functions: use FUNC for square roots,
+  trigonometry and other functions.
 - GO TO under `>>` accepts a cell address, then returns to the worksheet.
 
 Text is ASCII in this version. The original bitmap renderer displays lowercase
@@ -96,16 +104,40 @@ populated/source cells, input length at most 143 ASCII characters, and parenthes
 nesting at most 12. These are conservative implementation bounds, not measured
 hardware capacity promises. Calculated spill output is also checked against the
 cell/grid bounds. Whole-row/column ranges, additional sheets, external references,
-arrays entered with braces, named ranges, and volatile functions are not exposed.
+arrays entered with braces and named ranges are not exposed.
 
-Supported functions: SUM, AVERAGE, MIN, MAX, COUNT, IF, ROUND, ROUNDUP, ROUNDDOWN.
-Arithmetic and power expressions are handled by Spreader. This pinned upstream
-revision does not implement ABS or SQRT; the app rejects them explicitly.
-Division, invalid syntax, and circular dependencies produce visible engine errors
-where supported rather than substituting zero. Calculations use binary64 and
-do not inherit C47's numerical settings. Date, financial, Excel/ODS, and CSV/TSV
-features are deferred. Workbook-name selection is also deferred. The
-[feature roadmap](feature-roadmap.md) orders the remaining work.
+The Functions menu offers **107 function names**: all 82 names from the pinned
+Spreader source, plus 25 math/scientific additions registered in the same engine.
+Categories are Math, Scientific, Statistics, Logic, Text, Date & Time,
+Lookup & Reference, and Information. [Function reference](functions.md) lists
+arguments and independently checked examples for every entry. Some upstream
+names, such as STDEV/STDEV.S, are compatibility aliases.
+
+Scientific basics include ABS, SQRT, POWER, EXP, LN, LOG, LOG10, PI, ordinary
+and inverse trigonometry, hyperbolic functions and inverses, DEGREES, RADIANS,
+FACT and TRUNC. Trigonometry uses **radians**, and inverse functions return radians.
+For degrees use `=SIN(RADIANS(30))` or `=DEGREES(ASIN(0.5))`. `ATAN2(x,y)` uses
+spreadsheet argument order. Domain and overflow errors appear as `#NUM!`;
+division by zero appears as `#DIV/0!`. Calculations use binary64.
+
+Dates display as serial numbers and times as fractions of a day; date/time
+number formatting is not implemented yet. NOW/TODAY read the clock when the
+workbook is calculated (including edits, Open and undo/redo); there is no idle
+clock polling or periodic recalculation. A clock-read failure produces `#NUM!`.
+INDIRECT resolves reference text within A1:Z256 and reports `#REF!` outside it.
+
+TRANSPOSE and other bounded array results may fill neighboring cells. Edit or
+clear the formula at the start of the result range. Dependent output cells
+cannot be edited separately and are regenerated from the formula on Open and
+undo/redo. Occupied output produces `#SPILL!`. Output must fit the existing grid
+and 256 calculated-cell limit; oversized edits are refused without changing
+the worksheet. Copy the formula cell to copy a dynamic result. Copying or pasting into
+part of a result range without its formula cell is refused, preserving the
+worksheet and previous clipboard; copying calculated children as static values
+is not implemented.
+
+Financial functions, Excel/ODS, CSV/TSV, and workbook-name selection remain
+future work. The [feature roadmap](feature-roadmap.md) records those items.
 
 ## Save, power, and recovery
 

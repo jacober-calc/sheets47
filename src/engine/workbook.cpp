@@ -1,5 +1,6 @@
 // Original Sheets47 code, MIT license. Pinned Spreader patches are documented.
 #include "workbook.hpp"
+#include "functions.hpp"
 #include <spreader/sheet.h>
 #include <algorithm>
 #include <cctype>
@@ -15,6 +16,10 @@ using Spreader::Sheet;
 using Spreader::String;
 Spreader::Point point(Cell c) { return {c.col, c.row}; }
 bool valid(Cell c) { return c.col < MaxCols && c.row < MaxRows; }
+bool valid(Area area) {
+    return valid(area.first) && valid(area.last) &&
+           area.first.row<=area.last.row && area.first.col<=area.last.col;
+}
 bool contains(Area a, Cell c) {
     return c.row >= a.first.row && c.row <= a.last.row && c.col >= a.first.col && c.col <= a.last.col;
 }
@@ -30,12 +35,18 @@ std::string ascii(const String& value,const char* prefix="") {
     return out;
 }
 bool allowed_formula(const std::string& input) {
-    static const char* const supported[] = {"SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF", "ROUND", "ROUNDUP", "ROUNDDOWN"};
     unsigned nesting = 0;
     bool reference = false;
     for (size_t i = 1; i < input.size();) {
         unsigned char c = input[i];
-        if (input.compare(i,5,"#REF!")==0) { i+=5; reference=true; }
+        if(c=='#'){
+            static constexpr const char* errors[]={"#DIV/0!","#N/A","#NAME?","#NULL!","#NUM!","#REF!","#VALUE!","#SPILL!","#GETTING_DATA"};
+            bool found=false;
+            for(auto error:errors)if(input.compare(i,std::strlen(error),error)==0){
+                i+=std::strlen(error);reference=std::strcmp(error,"#REF!")==0;found=true;break;
+            }
+            if(!found)return false;
+        }
         else if (c == ':') {
             if (!reference) return false;
             size_t next=i+1;
@@ -61,25 +72,31 @@ bool allowed_formula(const std::string& input) {
         } else if (c == '$' || std::isalpha(c)) {
             std::string token;
             if (c == '$') ++i;
-            while (i < input.size() && std::isalpha(static_cast<unsigned char>(input[i])))
+            while (i < input.size() && (std::isalnum(static_cast<unsigned char>(input[i])) || input[i] == '.'))
                 token += char(std::toupper(static_cast<unsigned char>(input[i++])));
             size_t next = i;
             while (next < input.size() && input[next] == ' ') ++next;
             if (next < input.size() && input[next] == '(') {
-                bool found = false;
-                for (auto name : supported) if (token == name) found = true;
-                if (!found) return false;
+                if (!find_function(token)) return false;
             } else if (token == "TRUE" || token == "FALSE") {
                 // Literal Boolean operands.
             } else {
                 if (i < input.size() && input[i] == '$') ++i;
-                size_t start = i;
-                unsigned row = 0;
-                while (i < input.size() && std::isdigit(static_cast<unsigned char>(input[i]))) {
-                    row = row * 10 + unsigned(input[i++] - '0');
-                    if (row > MaxRows) return false;
+                // Function identifiers may contain digits/dots; cell references
+                // remain one column letter, optional $, and a bounded row.
+                std::string reference_token=token;
+                if (reference_token.size()==1) {
+                    while(i<input.size() && std::isdigit(static_cast<unsigned char>(input[i])))
+                        reference_token+=input[i++];
                 }
-                if (token.size() != 1 || token[0] < 'A' || token[0] > 'Z' || i == start || row == 0) return false;
+                if(reference_token.size()<2 || reference_token[0]<'A' || reference_token[0]>'Z')return false;
+                unsigned row=0;
+                for(size_t digit=1;digit<reference_token.size();++digit){
+                    if(!std::isdigit(static_cast<unsigned char>(reference_token[digit])))return false;
+                    row=row*10+unsigned(reference_token[digit]-'0');
+                    if(row>MaxRows)return false;
+                }
+                if(!row)return false;
                 reference=true;
             }
         } else {
@@ -112,6 +129,7 @@ void set_engine(Sheet& sheet, const Record& r) {
 }
 std::string cell_source(const Sheet& sheet, Cell c) {
     if (auto formula = sheet.getFormulaInfo(point(c))) return ascii(formula->text,"=");
+    if(sheet.isSpillCell(point(c)))return {}; // Persist the owning formula only.
     auto value = sheet.getValue(point(c));
     return applyVisitor([](const auto& v) -> std::string {
         using T = std::decay_t<decltype(v)>;
@@ -121,6 +139,18 @@ std::string cell_source(const Sheet& sheet, Cell c) {
         else if constexpr (std::is_same_v<T, bool>) return v ? "=TRUE" : "=FALSE";
         else return ascii(toString(v),"'");
     }, value);
+}
+void require_complete_results(const Sheet& sheet,const std::vector<Record>& sources,Area area) {
+    for(const auto& record:sources){
+        if(contains(area,record.cell) || record.input.empty() || record.input.front()!='=')continue;
+        auto formula=sheet.getFormulaInfo(point(record.cell));
+        if(!formula || formula->extent==Spreader::Size{1,1})continue;
+        Area output{record.cell,{uint16_t(record.cell.row+formula->extent.height-1),
+                                uint8_t(record.cell.col+formula->extent.width-1)}};
+        if(area.first.row<=output.last.row && area.last.row>=output.first.row &&
+           area.first.col<=output.last.col && area.last.col>=output.first.col)
+            throw std::runtime_error("Include the formula cell for this result range");
+    }
 }
 }
 
@@ -140,11 +170,6 @@ struct Workbook::Impl {
             set_engine(sheet, r);
         }
         sheet.resumeRecalc();
-        for(const auto& r:sources)if(!r.input.empty()&&r.input.front()=='='){
-            auto formula=sheet.getFormulaInfo(point(r.cell));
-            if(formula&&(formula->extent.width>1||formula->extent.height>1))
-                throw std::runtime_error("Array/spill formulas are not available in 0.1.0");
-        }
         if (sheet.nonNullCellCount()>MaxCells || sheet.size().width>MaxCols || sheet.size().height>MaxRows)
             throw std::runtime_error("Calculated output exceeds worksheet limits");
     }
@@ -246,6 +271,7 @@ bool Workbook::replace(const std::vector<Record>& data) {
 bool Workbook::set(Cell cell, const std::string& input) {
     try {
         if (!valid(cell)) return fail("Cell outside A1:Z256");
+        if(impl_->sheet.isSpillCell(point(cell)))return fail("Edit the formula at the start of this result range");
         if (this->input(cell) == input) { error_[0]=0; return true; }
         auto data = impl_->sources;
         auto it = std::find_if(data.begin(), data.end(), [cell](const Record& r) { return r.cell==cell; });
@@ -259,6 +285,8 @@ bool Workbook::set(Cell cell, const std::string& input) {
 }
 bool Workbook::clear(Area area) {
     try {
+        if(!valid(area))return fail("Range outside A1:Z256 or reversed");
+        require_complete_results(impl_->sheet,impl_->sources,area);
         auto data = impl_->sources;
         data.erase(std::remove_if(data.begin(), data.end(), [area](const Record& r) { return contains(area,r.cell); }), data.end());
         return commit(std::move(data));
@@ -267,6 +295,7 @@ bool Workbook::clear(Area area) {
 }
 bool Workbook::set_format(Area area, Format f) {
     try {
+        if(!valid(area) || unsigned(f)>unsigned(Format::Scientific))return fail("Invalid range or format");
         auto data = impl_->sources;
         for (auto& r : data) if (contains(area,r.cell)) r.format = f;
         return commit(std::move(data));
@@ -275,11 +304,14 @@ bool Workbook::set_format(Area area, Format f) {
 }
 bool Workbook::structural(Area area, Cell destination, int mode) {
     try {
-        if (!valid(area.first) || !valid(area.last) || !valid(destination)) return fail("Cell outside A1:Z256");
+        if (!valid(area) || !valid(destination)) return fail("Range outside A1:Z256 or reversed");
+        if(mode==0 || mode==3)require_complete_results(impl_->sheet,impl_->sources,area);
         auto candidate = std::make_unique<Impl>(impl_->sources);
         unsigned width = area.last.col-area.first.col+1, height = area.last.row-area.first.row+1;
         if (mode == 0) {
             if (destination.col+width > MaxCols || destination.row+height > MaxRows) return fail("Paste exceeds A1:Z256");
+            require_complete_results(impl_->sheet,impl_->sources,
+                {destination,{uint16_t(destination.row+height-1),uint8_t(destination.col+width-1)}});
             candidate->sheet.copyCells({point(area.first), {width,height}}, point(destination));
         } else if (mode==3) {
             for(unsigned col=area.first.col;col<=area.last.col;++col)
@@ -316,14 +348,28 @@ bool Workbook::structural(Area area, Cell destination, int mode) {
 }
 bool Workbook::copy(Area area, Cell destination) { return structural(area,destination,0); }
 bool Workbook::fill_down(Area area) { return structural(area,area.first,3); }
+bool Workbook::capture(Area area,std::vector<Record>& captured) {
+    try {
+        if(!valid(area))return fail("Range outside A1:Z256 or reversed");
+        require_complete_results(impl_->sheet,impl_->sources,area);
+        std::vector<Record> candidate;
+        for(const auto& record:impl_->sources)if(contains(area,record.cell))candidate.push_back(record);
+        captured.swap(candidate);
+        error_[0]=0;return true;
+    }catch(const std::bad_alloc&){return fail("Memory full; previous clipboard retained");}
+     catch(const std::exception& e){return fail(e.what());}
+}
 bool Workbook::paste(const std::vector<Record>& captured, Area area, Cell destination) {
     try {
+        if(!valid(area))return fail("Range outside A1:Z256 or reversed");
         unsigned width=area.last.col-area.first.col+1, height=area.last.row-area.first.row+1;
         if(!valid(destination)||destination.col+width>MaxCols||destination.row+height>MaxRows)return fail("Paste exceeds A1:Z256");
+        Area target{destination,{uint16_t(destination.row+height-1),uint8_t(destination.col+width-1)}};
+        require_complete_results(impl_->sheet,impl_->sources,target);
         Impl clipboard(captured);
+        require_complete_results(clipboard.sheet,clipboard.sources,area);
         clipboard.sheet.copyCells({point(area.first),{width,height}},point(destination));
         auto data=impl_->sources;
-        Area target{destination,{uint16_t(destination.row+height-1),uint8_t(destination.col+width-1)}};
         data.erase(std::remove_if(data.begin(),data.end(),[target](const Record& r){return contains(target,r.cell);}),data.end());
         for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x){
             Cell cell{uint16_t(destination.row+y),uint8_t(destination.col+x)};
@@ -343,9 +389,10 @@ bool Workbook::erase_row(unsigned row) { if(row>=MaxRows)return fail("Row outsid
 std::string Workbook::input(Cell c) const { for (const auto& r:impl_->sources) if(r.cell==c)return r.input; return {}; }
 Format Workbook::format(Cell c) const { for(const auto& r:impl_->sources)if(r.cell==c)return r.format; return Format::General; }
 const std::vector<Record>& Workbook::records() const { return impl_->sources; }
-bool Workbook::numeric(Cell c) const { auto v=impl_->sheet.getValue(point(c)); return get<Spreader::Number>(&v)!=nullptr; }
+bool Workbook::numeric(Cell c) const { if(!valid(c))return false;auto v=impl_->sheet.getValue(point(c)); return get<Spreader::Number>(&v)!=nullptr; }
 std::string Workbook::display(Cell c) const {
     try {
+        if(!valid(c))return "#REF!";
         auto value=impl_->sheet.getValue(point(c));
         return applyVisitor([this,c](const auto& v)->std::string {
             using T=std::decay_t<decltype(v)>;

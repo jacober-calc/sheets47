@@ -2,11 +2,12 @@
 
 ## Scope and branches
 
-- Target standalone DMCP5 `.pg5` programs for DM42n and DM32. C47/R47 are
-  alternative calculator applications, not an API that runs alongside Sheets47.
+- The current target is a standalone DMCP5 `.pg5` program for DM32. The "47"
+  name refers only to layout resemblance to C47/R47; there is no dependency or
+  integration. DM42n support is not assumed and would need separate work.
 - The product must have a familiar graphical spreadsheet UI: a visible cell
   grid, row/column headings, selection, formula editing, ranges, and scrolling.
-  Use the DM32/DM42n display as the main workspace. A headless engine is an
+  Use the DM32 display as the main workspace. A headless engine is an
   internal calculation component; engine selection must serve the graphical UI.
 - "Onsheets" and "offsheets" are internal engineering/design terms only. Do not
   use them in application labels, menus, help, or user-facing documentation.
@@ -19,6 +20,11 @@
 - Keep tools, downloads, tests, logs, and build output in this repository where
   practical. Share reproducible setup and evidence; keep large local toolchains
   and scratch output ignored. Explain local patches and qualification limits.
+- Reuse Spreader's existing functions and spreadsheet semantics as the seed.
+  Register functions once for validation, categorized menus and help; add missing
+  scientific basics through its evaluator, not a parallel parser. Physical keys
+  provide navigation, menus and numeric/arithmetic entry, not printed scientific
+  shortcuts. Trigonometric formulas use radians and explicit conversions.
 - Keep the portable spreadsheet backend behind an adapter. Keep DMCP headers,
   keypad codes, LCD access, and filesystem calls in the platform layer.
 - Read `docs/research/engines.md` before selecting or importing an engine.
@@ -83,3 +89,18 @@
 - Test meaningful formula behavior, structural edits, allocation failure,
   persistence failure, and power/resume behavior. Do not claim hardware support
   from a host test or a successful compile alone.
+
+## Required regression gate
+
+- For any significant change to the engine, formula handling, UI/input, storage,
+  platform adapter, dependencies or build, run `python3 -B tools/check.py` before
+  treating the change as complete or copying a build into the DM32 directory.
+  It runs host integration/allocation tests, retained independent math/function
+  references, sanitizers, the ARM build, persistence and actual-binary PG5Dock
+  function/menu/power checks, then refreshes the local review package.
+- Keep every exposed function covered, including scientific domains, tiny
+  nonzero values, rounding, statistics, errors, dependencies and result ranges.
+  Golden references come from the independent high-precision generator; ordinary
+  tests must not derive expected values from Spreader or silently skip failures.
+- Record the tested artifact hash. PG5Dock evidence is not physical DM32 timing,
+  memory, power or USB qualification. Retain failed diagnostics; do not add cleanup.

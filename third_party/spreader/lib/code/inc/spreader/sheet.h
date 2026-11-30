@@ -71,6 +71,12 @@ namespace Spreader {
             return Scalar{};
         }
 
+        // Sheets47 needs to persist formulas without materializing spill cells.
+        auto isSpillCell(Point coord) const noexcept -> bool {
+            auto* cell=m_grid.getCell(coord);
+            return cell && cell->getType()==CellType::FormulaExtension;
+        }
+
         struct FormulaInfo {
             String text;
             Size extent;
@@ -167,6 +173,7 @@ namespace Spreader {
         void applyEvaluationResult(FormulaCell * formulaCell, FormulaEvaluator & evaluator);
         
         void removeFormulaDependents(FormulaCell * formulaCell);
+        void removeAllFormulaDependents();
 
         void recalcIfNotSuspended() {
             if (m_recalcSuspendedCount == 0)

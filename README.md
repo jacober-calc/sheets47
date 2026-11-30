@@ -1,10 +1,10 @@
 # Sheets47
 
-A standalone graphical spreadsheet application for the SwissMicros **DMCP5**
-platform: DM42n and DM32 hardware, including devices used with C47/R47.
+A standalone graphical spreadsheet application for the SwissMicros **DM32**,
+using DMCP5. The "47" refers only to layout resemblance to C47/R47.
 
 The product is a **familiar graphical spreadsheet** that makes full use of the
-DM32/DM42n display: a visible cell grid, column letters and row numbers, active
+DM32 display: a visible cell grid, column letters and row numbers, active
 cell and range selection, formula editing, and scrolling. Users work directly
 in the worksheet, with keypad input and six labelled softkeys along the bottom.
 
@@ -15,8 +15,12 @@ native drawing and softkey references; familiar spreadsheet interaction defines
 the worksheet experience. Engine selection must support that experience while
 leaving memory for the interface and reliable workbook storage.
 
+See the [function reference](docs/functions.md) for the shared Spreader baseline,
+scientific additions, syntax and examples.
+
 **Version 0.1.0 is in development on `dev`.** It includes a graphical worksheet,
-cell/formula editor, reference/function pickers, copy/paste, fill down, row edits,
+cell/formula editor, reference picker, 107 categorized functions (including
+scientific basics), copy/paste, fill down, row edits,
 bounded undo/redo with saved-state tracking,
 number formats, and versioned save/load under `/SHEETS47`. Device builds produce
 `sheets47.pg5`; the host view runs the same commands, renderer, and engine.
@@ -27,8 +31,9 @@ The initial DM32 trial found storage and system-menu access failures. The
 regression checks, and pending device retest.
 
 On 21 November the user reported that the application works well on DM32 and the
-menu issue appears repaired. The next development increment adds shared edit
-history and registered menu pages; that increment needs its own device trial.
+menu issue appears repaired. This build includes shared edit history,
+registered menu pages and the expanded function catalog; it needs its own
+physical DM32 trial.
 
 Use **FILE → DEMO** to explore the sample worksheet. See the
 [implemented worksheet, range selection, and editor](docs/screenshots/README.md).

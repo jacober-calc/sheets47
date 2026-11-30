@@ -1251,6 +1251,32 @@ BEGIN(INITIAL); return Parser::make_STRING_CONSTANT(stringBuilder.build());
 case 30:
 YY_RULE_SETUP
 {
+                                // Sheets47: recognize digit-bearing function names in
+                                // the existing in-memory Flex buffer (e.g. LOG10/ATAN2).
+                                // This action is mirrored in the shipped lexer, so
+                                // regeneration does not discard the extension.
+                                if(yyg->yy_hold_char>='0' && yyg->yy_hold_char<='9' && yyleng<30){
+                                    char prefix[32];unsigned length=unsigned(yyleng);
+                                    std::memcpy(prefix,yytext,length);
+                                    prefix[length++]=yyg->yy_hold_char;
+                                    char* cursor=yyg->yy_c_buf_p+1;
+                                    const char* limit=YY_CURRENT_BUFFER_LVALUE->yy_ch_buf+yyg->yy_n_chars;
+                                    while(cursor<limit && length<30 &&
+                                          ((*cursor>='0'&&*cursor<='9') || (*cursor>='A'&&*cursor<='Z') ||
+                                           (*cursor>='a'&&*cursor<='z') || *cursor=='.'))
+                                        prefix[length++]=*cursor++;
+                                    if(cursor<limit && *cursor=='('){
+                                        prefix[length++]='(';prefix[length]=0;
+                                        if(auto id=functionPrefixToId(prefix)){
+                                            *yyg->yy_c_buf_p=yyg->yy_hold_char;
+                                            yyg->yy_c_buf_p=cursor+1;
+                                            yyg->yy_hold_char=*yyg->yy_c_buf_p;
+                                            *yyg->yy_c_buf_p=0;
+                                            yyleng=int(length);
+                                            return Parser::make_FUNC_START(*id);
+                                        }
+                                    }
+                                }
                                 if (auto res = parseColumn(yytext))
                                     return Parser::make_COLUMN(*res);
                                 return Parser::make_OUT_OF_RANGE_COLUMN();
@@ -1277,17 +1303,16 @@ YY_RULE_SETUP
 case 33:
 YY_RULE_SETUP
 {
-                                if (auto res = parseDouble(yytext + 1))
-                                    return Parser::make_PLUS_NUMERICAL_CONSTANT(*res);
-                                REJECT;
+                                // Keep the sign as an operator so 2+3*4 is 14.
+                                yyless(1);
+                                return Parser::make_OP_ADD();
                             }
 	YY_BREAK
 case 34:
 YY_RULE_SETUP
 {
-                                if (auto res = parseDouble(yytext + 1))
-                                    return Parser::make_MINUS_NUMERICAL_CONSTANT(*res);
-                                REJECT;
+                                yyless(1);
+                                return Parser::make_OP_SUB();
                             }
 	YY_BREAK
 case 35:

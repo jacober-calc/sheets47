@@ -2,7 +2,7 @@
   {
     "path": "lib/code/generated/formula-lexer.cpp",
     "original_sha256": "761a30c1948d111ae907ccc244b6906f540a09545f5df6a2e3d3975c8bdf76ab",
-    "local_sha256": "8f8d4dbaf8594c6614af9e1b3c33f9269971246b47b4853a6a09f4e1e9bb65a0"
+    "local_sha256": "003fe160e343ad57beb9ba64d44bb91e651a0a78a07083f156f7ef28ae6efc9d"
   },
   {
     "path": "lib/code/generated/formula-parser.h",
@@ -17,7 +17,22 @@
   {
     "path": "lib/code/inc/spreader/cell.h",
     "original_sha256": "0c48865cd149c73d53918ad4b0dd954f51ed9894840db21b0d71c8440a2e232a",
-    "local_sha256": "64f81964598eb7a9f50066263e955a1b870a83c4097ccbe12b47b401295939df"
+    "local_sha256": "4957db068300dcb22a4a1f9aa7bd14b2af10a398e6f2ccfd5fa9afbe4a45ec4a"
+  },
+  {
+    "path": "lib/code/inc/spreader/floating-decimal.h",
+    "original_sha256": "dc80eba78cd0d3a39a87d76e8534b75245168505400cdca342c5a13212950355",
+    "local_sha256": "c33c728d1459a8aaa3bf43bec0cc680559972404a8b0f022a79cd1960d257e92"
+  },
+  {
+    "path": "lib/code/inc/spreader/numeric.h",
+    "original_sha256": "bb0701d184f23686cd7a21ae58bdb7dd9d2e41f239f6ac4d941eb7624998ec45",
+    "local_sha256": "1b80471cac79eb8cdbd849e62c1456fe4d4eeb2281500de4f431e27ed9f71eb0"
+  },
+  {
+    "path": "lib/code/inc/spreader/sheet.h",
+    "original_sha256": "f5c82e78fb39da6463cb443a0569c8f6bdfcced02f92e444e3a80a52914a6862",
+    "local_sha256": "f68c7526a885e3d68c27b4edfbfc950d113ffc9e87fb2bdaeb0ce0c053d0e02d"
   },
   {
     "path": "lib/code/src/cell.cpp",
@@ -27,11 +42,51 @@
   {
     "path": "lib/code/src/formula.cpp",
     "original_sha256": "91f0c39c129fabce4bd74f7b0e6d3f0a1e22b6eaf11658f4908502dd46e01a9d",
-    "local_sha256": "4c4ade96bea4c2a7ff4b6f18fff1f73681cf9e48c952c52b22ea42a56137de19"
+    "local_sha256": "c78ed4991d8c33402a933d7def8fb7529e9d0d0cbdb853186648aea601a4315d"
+  },
+  {
+    "path": "lib/code/src/formula.l",
+    "original_sha256": "7c77ad4665c46a27dc9b222177669307eee13fb91a64388bfd306394f64d9169",
+    "local_sha256": "0e02c5f85b11e8b5cbe727de7a3ccfb2d1d94890b3c3f0c489f6cd7b39ef316d"
+  },
+  {
+    "path": "lib/code/src/functions/finite-scalar-function.cpp",
+    "original_sha256": "73b82302b91aea7f2d2c896984c2d5844a9f92e72eb8dbcb05b820bbd5c7142d",
+    "local_sha256": "501921bd243bd9f62e386e79a936bf3b02182693f0e7109e8e906aa39d2f04b9"
+  },
+  {
+    "path": "lib/code/src/functions/func-indirect.cpp",
+    "original_sha256": "b230f8f7f16a667282a6e200ff004ddb7385c481485bb2a0793198bb5ee1a186",
+    "local_sha256": "262b89ce312d71fc5bc1c0e98dac230d869ca1a24fceafc3087492fd9598d3f5"
+  },
+  {
+    "path": "lib/code/src/functions/true-function.h",
+    "original_sha256": "2019987005b1f5881a6dd49028bf153c04f6f44e74e6b25a315a7e79c74dc675",
+    "local_sha256": "8650c27b184ebd0ac2756ba3287f288c4349fce4adf727b7ef29f6c9488744df"
   },
   {
     "path": "lib/code/src/scalar-date-functions.h",
     "original_sha256": "d36d546e9a43afe8b00d430e5fef84442e5e8f922fd5c9a14d3dc55420841105",
-    "local_sha256": "82efed4661caad5aab1dc12324aa25ffadc79486c4af720ba2a2dc0734be9fd3"
+    "local_sha256": "a0d448b34e9c6654f9ba61da88aef687c628ff635349e6fb225c731280dd63b6"
+  },
+  {
+    "path": "lib/code/src/scalar-function.h",
+    "original_sha256": "49fad7609a3c810935d3224aaae6f55e6447cf5560b4ba30955f9245526b066e",
+    "local_sha256": "197a21855bd1539c9b15806bb478f1145399028cf1d32c8015e102d0207408ac"
+  },
+  {
+    "path": "lib/code/src/scalar-numeric-functions.h",
+    "original_sha256": "24a99c8ffc7c55db8ee840f7ffa46a8134c63f073dc0385dade7ce99eff5dda2",
+    "local_sha256": "449a476ceefbb9d255bd102963131064754eeda455c87bb58c622d4e566c2136"
+  },
+  {
+    "path": "lib/code/src/scalar-string-functions.h",
+    "original_sha256": "562e25e91c20aa6e6558c84684756f1c60e80bf1a7c6ac797a219f58336375b5",
+    "local_sha256": "5180136166b4dff1694471609edfab019211cad524ba7af53c54de3ce79819a7"
+  },
+  {
+    "path": "lib/code/src/sheet.cpp",
+    "original_sha256": "b18c4c335c9a1be136077c6e437bcfa9e7c1053f023c4518c908accff932ffcc",
+    "local_sha256": "3fc063db971b45ff7c9eb066716ea4c31c6da23ac2284f1d6cf9a5f0b00364ab"
   }
 ]

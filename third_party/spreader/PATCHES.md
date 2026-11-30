@@ -8,11 +8,12 @@ Exceptions stay enabled because Spreader uses allocation exceptions. The target
 disables RTTI; Spreader's checked dynamic casts are assertions, absent in this
 release configuration. Tests use the same engine configuration.
 
-Version 0.1.0 exposes a bounded subset of upstream functions through the adapter:
-SUM, AVERAGE, MIN, MAX, COUNT, IF, ROUND, ROUNDUP, ROUNDDOWN. ABS and SQRT are not
-implemented by this pinned engine and were found to produce #ERROR! during host
-qualification; they are rejected at the adapter boundary and not offered in the
-function picker. No alternate evaluator is substituted.
+Version 0.1.0 now exposes all 82 upstream function names and 25 original
+Sheets47 math/scientific additions through a shared categorized catalog in
+`src/engine/functions.hpp`. Scientific operations are registered as ordinary
+Spreader scalar functions, using `src/engine/spreader_scientific.hpp` (MIT),
+its argument coercion, errors, dependency tracking and parser. No alternate
+evaluator is substituted. Original imported hashes remain in SNAPSHOT.json.
 
 Local source changes (original hashes are retained in SNAPSHOT.json):
 
@@ -24,8 +25,9 @@ Local source changes (original hashes are retained in SNAPSHOT.json):
   Cell constructors/destructors that do not allocate retain their declarations.
 - `src/scalar-date-functions.h`: permit the DMCP5/newlib port to compile the
   existing `time`/`localtime_r` branch. No Unix platform macro is spoofed.
-  NOW/TODAY are still blocked by the version 0.1.0 adapter; this is a build
-  adaptation, not a qualified date-function feature.
+  NOW/TODAY now use the existing device RTC-backed time service at calculation
+  time only. Failed time/localtime reads return a numeric error; no polling is
+  introduced. Date serials use upstream semantics.
 
 Do not regenerate the parser without carrying its allocation patch forward.
 
@@ -49,3 +51,62 @@ Do not regenerate the parser without carrying its allocation patch forward.
   leave a partially built branch before its count propagates upward. The first
   Address/LeakSanitizer run detected two leaked 280-byte host tiles during the
   fault sweeps; its diagnostic is retained locally under `build/qualification/`.
+
+- `src/functions/true-function.h` and `finite-scalar-function.cpp`: append IDs
+  and registrations for the 25 scientific additions, preserving upstream IDs.
+- `src/scalar-function.h`: remove unconditional `noexcept` from allocating
+  multi-argument scalar evaluation/invocation. Text operations and ADDRESS can
+  allocate; exceptions must reach the adapter's candidate rollback handler.
+- `src/functions/func-indirect.cpp`: bound text-generated references to the
+  same 26-column/256-row worksheet under `SHEETS47_SMALL_GRID`.
+- `src/sheet.cpp`: bound each formula's spill extent before reserving extension
+  cells under the same flag. The adapter still checks total populated cells.
+  `inc/spreader/sheet.h`: expose read-only spill-cell identification so source
+  reconstruction does not turn calculated children into persisted constants.
+
+- `src/formula.l` and `generated/formula-lexer.cpp`: in the existing column
+  action, recognize registered digit-bearing function names (LOG10, ATAN2)
+  from the bounded in-memory Flex buffer. Unknown names remain syntax errors;
+  cell references and quoted text retain their original tokenization. Keep the
+  mirrored source action and shipped scanner together during regeneration.
+- `src/scalar-numeric-functions.h`: ROUNDUP/ROUNDDOWN operate away from/toward
+  zero for negative values too; truncate fractional precision arguments.
+- `src/scalar-string-functions.h`: TRIM collapses repeated internal ASCII
+  spaces in addition to removing leading/trailing spaces.
+- `src/scalar-date-functions.h`: HOUR/MINUTE/SECOND extract components from
+  truncated seconds (with a small floating-point tolerance) rather than rounding
+  hours/minutes upward from the next smaller component.
+
+- `src/sheet.cpp`: discard calculated extension cells before row/column
+  insertion, then recalculate them at their new positions. The expanded spill
+  regression and sanitizer exposed a null extension-cell access when a moved
+  formula retained an unchanged extent.
+- `inc/spreader/numeric.h`: initialize MAX with `lowest()` rather than the
+  smallest positive normal float. Zero-only and all-negative data now work.
+- `src/formula.l` and the mirrored generated lexer: return separate addition/
+  subtraction tokens from signed-number matches. This preserves multiplication
+  and power precedence in expressions such as `2+3*4` and `10-2*3`.
+- `src/scalar-numeric-functions.h`: retain binary64's usable decimal exponent
+  range when rounding instead of clamping precision to +/-17; nonfinite final
+  values pass through the engine's normal #NUM! conversion.
+
+- `inc/spreader/floating-decimal.h`: accept all 17-digit decimal mantissas,
+  rather than rejecting those numerically larger than the leading digits of
+  DBL_MAX. This restores parsing of finite literals such as
+  `0.36787944117144233`, including values printed by the engine itself.
+
+- `src/sheet.cpp` / `inc/spreader/sheet.h`: share extension-cell detachment
+  between insert and copy/fill transforms. Calculated children are removed
+  before grid transforms retain tile references, then regenerated by normal
+  recalculation. Overlapping vertical-result fill previously left invalid
+  extension references and crashed during destruction. Cross-tile copy/fill,
+  undo/redo and C++/C allocation rollback now have explicit regression coverage.
+
+- `src/formula.cpp`: another formula owner blocks spill output. Previously any
+  formula cell was treated as available output, which could overwrite an owner
+  and leave dangling links during overlapping result fills.
+- `inc/spreader/cell.h`: copy/move tolerate a null reference table, as produced
+  by constant formulas such as SUM(1,2). These formulas need no reference rewrite.
+- `src/scalar-date-functions.h`: extract whole seconds with compensation limited
+  to one representable input step, capped within the current day. A fixed
+  tolerance incorrectly changed valid fractions just before midnight into 00:00.

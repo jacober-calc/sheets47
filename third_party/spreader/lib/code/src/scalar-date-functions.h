@@ -23,14 +23,14 @@ namespace Spreader {
         static constexpr auto s_maxValue = (s_maxDate - s_base).count();
 
         struct Now {
-            auto operator()() const noexcept -> Number {
+            auto operator()() const noexcept -> Scalar {
                 using namespace std::chrono;
                 
             #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__)) || defined(SHEETS47_DMCP5)
                 
                 auto now = time(nullptr);
-                tm localTime;
-                localtime_r(&now, &localTime);
+                tm localTime{};
+                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
                 
                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                        month(localTime.tm_mon + 1),
@@ -63,14 +63,14 @@ namespace Spreader {
         
         struct Today {
 
-            auto operator()() const noexcept -> Number {
+            auto operator()() const noexcept -> Scalar {
                 using namespace std::chrono;
                 
             #if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__)) || defined(SHEETS47_DMCP5)
                 
                 auto now = time(nullptr);
-                tm localTime;
-                localtime_r(&now, &localTime);
+                tm localTime{};
+                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
                 
                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                        month(localTime.tm_mon + 1),
@@ -167,22 +167,22 @@ namespace Spreader {
         
         struct Hour {
             auto operator()(Number dateSerial) const noexcept -> Scalar {
-                return parseTime(dateSerial, [](double timePart) {
-                    return Number(std::round(timePart * 24));
+                return parseTime(dateSerial, [](unsigned seconds) {
+                    return Number(seconds / 3600);
                 });
             };
         };
         struct Minute {
             auto operator()(Number dateSerial) const noexcept -> Scalar {
-                return parseTime(dateSerial, [](double timePart) {
-                    return Number(unsigned(std::round(timePart * 24 * 60)) % 60);
+                return parseTime(dateSerial, [](unsigned seconds) {
+                    return Number(seconds / 60 % 60);
                 });
             };
         };
         struct Second {
             auto operator()(Number dateSerial) const noexcept -> Scalar {
-                return parseTime(dateSerial, [](double timePart) {
-                    return Number(unsigned(std::round(timePart * 24 * 60 * 60)) % 60);
+                return parseTime(dateSerial, [](unsigned seconds) {
+                    return Number(seconds % 60);
                 });
             };
         };
@@ -466,7 +466,11 @@ namespace Spreader {
             
             double days;
             auto timePart = std::modf(dateSerial.value(), &days);
-            return extractor(timePart);
+            // Compensate for one representable input step, rather than a fixed
+            // tolerance that can turn a valid end-of-day fraction into midnight.
+            double step=std::nextafter(dateSerial.value(),std::numeric_limits<double>::infinity())-dateSerial.value();
+            auto seconds=unsigned(std::min(86399.,std::floor((timePart+step)*86400)));
+            return extractor(seconds);
         }
         
         template<class Extractor>

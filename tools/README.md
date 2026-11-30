@@ -3,6 +3,7 @@
 The current reproducible tool entry points are documented in
 [building.md](../docs/building.md):
 
+- `check.py`: required significant-change gate, including independent host/ARM function tests.
 - `build.py`: offline host/device compilation, logs, tests, and packaging.
 - `setup_arm.py`: checksum-verified, repository-local compiler unpacking.
 - `vendor_sources.py`: selected source import with original fingerprints.

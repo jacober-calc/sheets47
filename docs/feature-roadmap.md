@@ -1,6 +1,6 @@
 # Feature dependency roadmap (engineering)
 
-Updated 21 November 2026. The user confirmed **core spreadsheet functions first**,
+Updated 29 November 2026. The user confirmed **core spreadsheet functions first**,
 calling these **onsheets** internally. Future advanced features are **offsheets**
 internally. These are backend engineering and design terms only: they must not
 appear in the application experience, menus, labels, help, or user-facing guides.
@@ -52,6 +52,16 @@ The function-registry work can run before file/catalogue work when the editing
 contract is stable. Capacity increases require measurements, not just another
 constant. Workbook file deletion/retention remains subject to explicit deletion
 approval; no new automatic cleanup is part of this plan.
+
+## Function catalog increment
+
+The user clarified that Spreader is the seed for its existing functions and
+features. The current catalog enables its 82 names plus 25 scientific additions,
+shared across validation, categorized menus and argument hints. Scientific
+operations extend Spreader's evaluator; there is no second parser. The current
+target is DM32, and scientific keys do not inherit C47/R47 operations.
+See [the function reference](functions.md) and the current validation record.
+Existing grid, input and source/history limits remain in place.
 
 ## First increment: reversible edits
 

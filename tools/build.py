@@ -13,6 +13,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,8 +25,10 @@ def run(command, log):
     result = subprocess.run(command, cwd=ROOT, env=environment, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     log.write_text(shlex.join(command) + '\n' + result.stdout)
     if result.returncode:
+        retained=log.with_name(f'{log.stem}.failed-{time.time_ns()}{log.suffix}')
+        retained.write_text(log.read_text())
         print(result.stdout[-12000:], flush=True)
-        raise RuntimeError(f'Command failed; see {log.relative_to(ROOT)}')
+        raise RuntimeError(f'Command failed; retained {retained.relative_to(ROOT)}')
     return result.stdout
 
 
@@ -115,6 +118,7 @@ def main():
     if not device:
         result=run([str(target)], out / 'tests.log')
         print('\n'.join(line for line in result.splitlines() if not line.startswith(('Allocation sweep point','C allocation sweep point'))))
+        print(run(['python3','-B','tests/function_regression.py','--binary',str(target),'--output',str(out)],out/'function-regression-run.log'))
     else:
         objcopy = str(tools / 'arm-none-eabi-objcopy')
         run([objcopy, '--remove-section', '.qspi', '-O', 'binary', str(target), str(out / 'sheets47.bin')], out / 'objcopy.log')

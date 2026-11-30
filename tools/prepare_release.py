@@ -65,6 +65,14 @@ def main():
     technical_source_hash=hashlib.sha256(json.dumps(sources,sort_keys=True).encode()).hexdigest()
     sections=json.loads((ROOT/'build/device/sections.json').read_text())
     host=json.loads((ROOT/'build/host/validation.json').read_text());asan=json.loads((ROOT/'build/host-sanitize/validation.json').read_text())
+    function_reports={}
+    case_hash=digest(ROOT/'tests/function_cases.json')
+    for mode in ['host','host-sanitize']:
+        report=json.loads((ROOT/'build'/mode/'function-regression.json').read_text())
+        if report['status']!='passed' or report['binary_sha256']!=digest(ROOT/'build'/mode/'sheets47-tests') or report['cases_sha256']!=case_hash:
+            raise ValueError(f'{mode}: independent function regressions are missing or stale')
+        function_reports[mode]=report
+    patch_count=len(json.loads((ROOT/'third_party/spreader/LOCAL_CHANGES.json').read_text()))
     roundtrip=json.loads((ROOT/'build/host/roundtrip.json').read_text())
     if roundtrip['status']!='passed' or roundtrip['host_binary_sha256']!=digest(ROOT/'build/host/sheets47-tests'):raise ValueError('Current real-filesystem roundtrip has not passed')
     pg5dock={'status':'not executed','reason':'No matching local PG5Dock qualification report supplied'}
@@ -73,15 +81,17 @@ def main():
         pg5dock=json.loads(pg5dock_report.read_text())
         if pg5dock.get('status')!='passed' or pg5dock.get('program_sha256')!=digest(binary):
             raise ValueError('PG5Dock report does not qualify the current binary')
-    pg5dock_note=('The matching ARM artifact passed native DMCP5 3.58 Setup/USB/System menus,\n'
-                  'console toggle, modeled USB transfer/eject, demo pixel comparison, save/reopen\n'
-                  'and simulated off/on in PG5Dock. The installed GUI also passed the DMCP\n'
-                  'load/return workflow. These are selected ROM routines with bridged I/O,\n'
-                  'not a full FreeRTOS/TinyUSB cold boot or physical hardware qualification.'
-                  if pg5dock['status']=='passed' else
-                  'No matching PG5Dock qualification report was supplied for this artifact.\n'
-                  'Host adapter stubs check menu selection and save/draft protection, not\n'
-                  'execution of the firmware menu.')
+    for name,expected in pg5dock.get('qualification_inputs_sha256',{}).items():
+        if digest(ROOT/name)!=expected:raise ValueError('PG5Dock qualification inputs changed after checks')
+    if not pg5dock.get('qualification_inputs_sha256'):raise ValueError('Missing PG5Dock test-source fingerprints')
+    if pg5dock['status']!='passed' or pg5dock.get('cases_sha256')!=case_hash or pg5dock.get('function_cases')!=function_reports['host']['cases']:
+        raise ValueError('Current ARM function references and PG5Dock checks have not passed')
+    pg5dock_note=(f"The matching ARM artifact passed {pg5dock['function_cases']:,} independent function cases "
+                  f"and {pg5dock['compared_frames']} frame comparisons in PG5Dock, including native "
+                  "DMCP5 3.58 Setup/USB/Settings/System menus, console toggle, modeled transfer/eject, "
+                  "demo pixels, categorized function insertion, save/reopen, simulated off/on and "
+                  "return to the original DMCP launcher. These are selected ROM routines with "
+                  "bridged I/O, not physical DM32 qualification. The GUI was not retested for this artifact.")
     status=('host-tested and cross-linked; DMCP5 3.58 menus qualified in PG5Dock; physical DM32 trial outstanding'
             if pg5dock['status']=='passed' else
             'host-tested and cross-linked; DMCP5 3.58 menus await PG5Dock and physical DM32 trials')
@@ -101,6 +111,7 @@ def main():
         'program_bytes':len(data),'program_sha256':digest(binary),'interface':f'{cnr}.{version}',
         'required_keymap':'DM32','required_keymap_id':'0x32334d44',
         'sections':sections,'builds':builds,'host':host,'sanitizers':asan,'host_filesystem_roundtrip':roundtrip,
+        'independent_function_regressions':function_reports,
         'largest_compiled_function_frame':stack[0] if stack else None,
         'target_heap':'not measured','target_stack_high_water':'not measured','hardware_timing_and_power':'not measured',
         'pg5dock':pg5dock,
@@ -109,7 +120,7 @@ def main():
     (ROOT/'docs/validation/0.1.0.json').write_text(json.dumps(record,indent=2)+'\n')
     summary=f'''# sheets47 0.1.0 validation
 
-Recorded 29 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+Recorded 29 November 2026. Version 0.1.0 on `dev`, including the 107-function catalog and scientific additions.
 **Status: {status}.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
@@ -132,7 +143,7 @@ and its downstream dependencies.
 - No QSPI payload or firmware update; USB and serial-console services are supplied by DMCP5.
 - ARM compiler: {builds['device']['compiler']}.
 - Host compiler: {builds['host']['compiler']}.
-- Exact dependency revisions, original checksums and seven Spreader/one helper
+- Exact dependency revisions, original checksums and {patch_count} Spreader/one helper
   source patches are recorded in `third_party/`; `tools/vendor_audit.py` passes.
 
 ## Link measurements
@@ -158,12 +169,13 @@ The INFO screen exposes current target free/largest heap for future trials.
   {host['c_allocation_failure_points']} project `malloc`/`realloc` failure points
   passed for candidate cell edits, preserving old contents and continued use.
 - AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer passed the
-  same {asan['checks']} checks. The sanitizer run required execution outside the
-  sandbox because LeakSanitizer cannot inspect its threads under tracing.
+  same {asan['checks']} integration checks plus the independent function cases.
 - Formula results, dependency updates, invalid syntax, division errors, cycles,
   relative/absolute references, captured clipboard contents, insert/delete/fill,
   clustered/scattered 256-cell sheets, and forward/reverse 128-formula chains
-  are exercised. Whole-row/column ranges and unsupported arrays are rejected.
+  are exercised. Bounded result ranges and TRANSPOSE participate in source-only
+  persistence and structural history; oversized output and direct whole-row/column
+  ranges are rejected.
 - Save/load preserves formulas, formats and viewport; corrupt latest generations
   fall back. Partial data/header writes, unavailable storage, and a failed Save
   after recovery from a corrupt newer generation preserve a usable prior save.
@@ -212,16 +224,28 @@ partially constructed tiles retained after failure; unconditional pointer
 cleanup in the tile destructor fixed them. The earlier diagnostic is retained
 locally in `build/qualification/asan-before-tile-cleanup-fix.log`.
 
-ABS/SQRT are absent from this Spreader revision and are not offered. The nine
-exposed functions are tested. All changes and before/after fingerprints are
-reviewable in the dependency patch files; original license notices remain.
+The shared catalog exposes 82 upstream names plus 25 scientific additions in
+Spreader's scalar evaluator. All 107 have independent examples. Both host modes
+also pass {function_reports['host']['cases']:,} retained high-precision reference
+cases, covering numeric ranges, tiny nonzero results, ATAN2 quadrants, rounding,
+statistics, domains/errors, precedence, dates and text. PG5Dock executes the same
+references in the actual release ARM binary against separate constant-result
+workbooks with TRUE/FALSE controls and checked pass/presence totals covering every predicate.
+
+These tests found and fixed signed-number precedence, MAX initialization for
+zero/negative data, negative ROUNDUP/ROUNDDOWN semantics, precision clamping,
+TRIM internal spaces, HOUR/MINUTE extraction, digit-bearing function names and
+spill relocation during insertion. Extended C++/C allocation sweeps also pass.
+Changes and before/after fingerprints are reviewable in the dependency patch
+files; original license notices remain. See [function reference](functions.md)
+and [required checks](building.md#required-checks-for-significant-changes).
 
 ## Hardware work still required
 
 {pg5dock_note}
 
 Use public sample workbooks with a recoverable calculator backup. Record each
-DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
+DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
 heap, actual stack high-water, load/edit/save timing, and observed outcomes.
 Verify every input/softkey, screen row updates, automatic and explicit off,
 draft/committed-state resume, USB disk handoff, full-storage/failed-close behavior,
@@ -241,7 +265,7 @@ See [the user guide](user-guide.md), [build instructions](building.md),
     (ROOT/'docs/validation-0.1.0.md').write_text(summary)
     for source,name in [(ROOT/'NOTICE.md','NOTICE.md'),(ROOT/'LICENSE','LICENSE'),(ROOT/'docs/user-guide.md','USER-GUIDE.md'),(ROOT/'docs/validation-0.1.0.md','VALIDATION.md')]:
         (OUT/name).write_bytes(source.read_bytes())
-    documents=['building.md','user-guide.md','feature-roadmap.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','validation/2026-11-21-dm32-feedback.json','changes/0.1.0-storage-menu-fix.md','screenshots/README.md']
+    documents=['building.md','functions.md','user-guide.md','feature-roadmap.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','validation/2026-11-21-dm32-feedback.json','changes/0.1.0-storage-menu-fix.md','changes/2026-11-29-functions.md','reviews/2026-11-29-precommit.md','screenshots/README.md']
     documents += [str(path.relative_to(ROOT/'docs')) for path in (ROOT/'docs/screenshots').glob('*.png')]
     for name in documents:
         destination=OUT/'docs'/name;destination.parent.mkdir(parents=True,exist_ok=True)
@@ -252,7 +276,8 @@ See [the user guide](user-guide.md), [build instructions](building.md),
 
 `sheets47.pg5` is the standalone DMCP5 application. DMCP5 3.58 or later (interface 3.18) is required.
 The program header requires the DM32 system keymap (`0x32334d44`).
-This DMCP5 3.58 USB-menu and Setup-event build is host-tested and cross-linked,
+This 107-function build passes host, sanitizer, independent math and actual ARM
+PG5Dock checks (DMCP5 3.58),
 awaiting its own DM32 trial. Version remains 0.1.0.
 
 - [User guide](docs/user-guide.md)

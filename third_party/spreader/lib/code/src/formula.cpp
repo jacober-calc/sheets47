@@ -89,7 +89,7 @@ auto Formula::execute(ExecutionContext & context) const -> bool {
                     if constexpr (std::is_same_v<T, ValueCell>) {
                         return !ptr->isBlank();
                     } else if constexpr (std::is_same_v<T, FormulaCell>) {
-                        return false;
+                        return ptr->location() != context.at();
                     } else if constexpr (std::is_same_v<T, FormulaCellExtension>) {
                         return ptr->parent()->location() != context.at();
                     } else {

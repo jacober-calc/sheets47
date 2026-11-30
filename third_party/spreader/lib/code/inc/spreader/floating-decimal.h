@@ -29,7 +29,8 @@ namespace Spreader {
         
         static constexpr int32_t minDecPower = -324;
         static constexpr int32_t maxDecPower = 309;
-        static constexpr uint64_t maxDecimalMantissa = 17976931348623157;
+        // Any 17-digit mantissa can occur in a finite binary64 literal.
+        static constexpr uint64_t maxDecimalMantissa = 99999999999999999;
         
     public:
         explicit FloatingDecimal(Number n) noexcept;

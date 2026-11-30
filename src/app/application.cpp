@@ -70,9 +70,9 @@ std::array<const char*,6> Application::softkeys() const {
     }
     if(mode==Mode::Confirm)return {pending_==Pending::Setup?"CONTINUE":"YES","","","","","CANCEL"};
     if(mode==Mode::Help||mode==Mode::Info)return {"","","","","","BACK"};
-    if(mode==Mode::Functions)return {"","","","","","BACK"};
+    if(mode==Mode::Functions)return {function_category<0?"OPEN":"INSERT","","","","","BACK"};
     if(mode==Mode::Reference)return {"INSERT",":","$","","","BACK"};
-    if(editing())return {"ABC","REF","FUNC","(",")","CANCEL"};
+    if(editing())return {"ABC","REF","FUNC",shifted?",":"(",shifted?"\"":")","CANCEL"};
     if(menu==Menu::Range)return {"COPY","PASTE","FILLDN","INSROW","CLEAR","BACK"};
     if(menu==Menu::File)return {"SAVE","OPEN","NEW","DEMO","SETUP","BACK"};
     if(auto page=menu_page(menu)){
@@ -126,10 +126,24 @@ bool Application::handle(Event event){
             return true;
         }
         if(mode==Mode::Functions){
-            if(event.key==Key::Up||(event.key==Key::Digit&&event.character=='8'))function_index=(function_index+functions.size()-1)%functions.size();
-            else if(event.key==Key::Down||(event.key==Key::Digit&&event.character=='2'))function_index=(function_index+1)%functions.size();
-            else if(event.key==Key::Enter){append(std::string(functions[function_index])+"(");mode=Mode::Editor;}
-            else if(event.key==Key::Exit||event.key==Key::F6)mode=Mode::Editor;
+            unsigned& index=function_category<0?function_category_index:function_index;
+            unsigned count=function_category<0?FunctionCategoryCount:function_count(FunctionCategory(function_category));
+            if(event.key==Key::Up||(event.key==Key::Digit&&event.character=='8'))index=(index+count-1)%count;
+            else if(event.key==Key::Down||(event.key==Key::Digit&&event.character=='2'))index=(index+1)%count;
+            else if(event.key==Key::Enter||event.key==Key::F1||(event.key==Key::Right&&function_category<0)){
+                if(function_category<0){function_category=int(function_category_index);function_index=0;}
+                else {
+                    const auto& fn=category_function(FunctionCategory(function_category),function_index);
+                    std::string text=std::string(fn.name)+(std::string_view(fn.signature).ends_with("()")?"()":"(");
+                    // Keep the picker/draft intact if insertion cannot fit.
+                    if(editor.size()+text.size()>MaxInput){notify("Input limit: 143 characters");return true;}
+                    append(text);mode=Mode::Editor;notify(fn.signature);
+                }
+            }
+            else if(event.key==Key::Exit||event.key==Key::F6||event.key==Key::Left){
+                if(function_category>=0)function_category=-1;
+                else mode=Mode::Editor;
+            }
             return true;
         }
         if(mode==Mode::Reference){
@@ -155,8 +169,8 @@ bool Application::handle(Event event){
             if(event.key==Key::Right){if(edit_cursor<editor.size())++edit_cursor;return true;}
             if(event.key==Key::F1){alphabet_return_=mode;mode=Mode::Alphabet;return true;}
             if(mode==Mode::Editor&&event.key==Key::F2){if(editor.empty())append("=");mode=Mode::Reference;notify("Move to cell; ENTER inserts reference");return true;}
-            if(mode==Mode::Editor&&event.key==Key::F3){if(editor.empty())append("=");mode=Mode::Functions;return true;}
-            if(event.key==Key::F4)append("(");else if(event.key==Key::F5)append(")");
+            if(mode==Mode::Editor&&event.key==Key::F3){if(editor.empty())append("=");function_category=-1;mode=Mode::Functions;return true;}
+            if(event.key==Key::F4)append(shifted_event?",":"(");else if(event.key==Key::F5)append(shifted_event?"\"":")");
             else if(event.key==Key::Character||event.key==Key::Digit)append(std::string(1,event.character));
             else if(event.key==Key::Add)append("+");else if(event.key==Key::Subtract)append("-");
             else if(event.key==Key::Multiply)append("*");else if(event.key==Key::Divide)append("/");
@@ -179,7 +193,13 @@ bool Application::handle(Event event){
                 else if(f==3){auto next=Format((unsigned(workbook.format(view.active))+1)%3);feedback(workbook.set_format(selection(),next));}
                 else if(f==4)menu=Menu::File;else menu=Menu::More;
             }else if(menu==Menu::Range){
-                if(f==0){auto area=selection();std::vector<Record> copy;for(const auto& r:workbook.records())if(r.cell.row>=area.first.row&&r.cell.row<=area.last.row&&r.cell.col>=area.first.col&&r.cell.col<=area.last.col)copy.push_back(r);clipboard_.swap(copy);copied_=area;has_clipboard_=true;selecting=false;notify("Copied; move then RANGE > PASTE");}
+                if(f==0){
+                    auto area=selection();
+                    if(feedback(workbook.capture(area,clipboard_))){
+                        copied_=area;has_clipboard_=true;selecting=false;
+                        notify("Copied; move then RANGE > PASTE");
+                    }
+                }
                 else if(f==1){if(has_clipboard_)feedback(workbook.paste(clipboard_,copied_,view.active));else notify("Clipboard empty");selecting=false;}
                 else if(f==2){feedback(workbook.fill_down(selection()));selecting=false;}
                 else if(f==3)feedback(workbook.insert_row(view.active.row));

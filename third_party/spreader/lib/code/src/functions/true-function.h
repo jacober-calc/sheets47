@@ -97,6 +97,33 @@ namespace Spreader {
         Year,
         
         
+        // Sheets47 scientific extensions; upstream IDs above are preserved.
+        Abs,
+        Sqrt,
+        Power,
+        Exp,
+        Ln,
+        Log,
+        Log10,
+        Pi,
+        Sin,
+        Cos,
+        Tan,
+        Asin,
+        Acos,
+        Atan,
+        Atan2,
+        Sinh,
+        Cosh,
+        Tanh,
+        Asinh,
+        Acosh,
+        Atanh,
+        Degrees,
+        Radians,
+        Fact,
+        Trunc,
+
         NumberOfFunctions
     };
 

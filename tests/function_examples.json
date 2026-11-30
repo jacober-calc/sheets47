@@ -1,0 +1,537 @@
+[
+  {
+    "function": "ABS",
+    "formula": "=ABS(-9)",
+    "expected": "9"
+  },
+  {
+    "function": "SQRT",
+    "formula": "=SQRT(81)",
+    "expected": "9"
+  },
+  {
+    "function": "POWER",
+    "formula": "=POWER(2,10)",
+    "expected": "1024"
+  },
+  {
+    "function": "INT",
+    "formula": "=INT(-1.2)",
+    "expected": "-2"
+  },
+  {
+    "function": "TRUNC",
+    "formula": "=TRUNC(-1.29,1)",
+    "expected": "-1.2"
+  },
+  {
+    "function": "MOD",
+    "formula": "=MOD(-3,2)",
+    "expected": "1"
+  },
+  {
+    "function": "SIGN",
+    "formula": "=SIGN(-7)",
+    "expected": "-1"
+  },
+  {
+    "function": "ROUND",
+    "formula": "=ROUND(9.125,2)",
+    "expected": "9.13"
+  },
+  {
+    "function": "ROUNDUP",
+    "formula": "=ROUNDUP(-1.21,1)",
+    "expected": "-1.3"
+  },
+  {
+    "function": "ROUNDDOWN",
+    "formula": "=ROUNDDOWN(-1.29,1)",
+    "expected": "-1.2"
+  },
+  {
+    "function": "MROUND",
+    "formula": "=MROUND(13,5)",
+    "expected": "15"
+  },
+  {
+    "function": "CEIL",
+    "formula": "=CEIL(13,5)",
+    "expected": "15"
+  },
+  {
+    "function": "FLOOR",
+    "formula": "=FLOOR(13,5)",
+    "expected": "10"
+  },
+  {
+    "function": "FACT",
+    "formula": "=FACT(5.9)",
+    "expected": "120"
+  },
+  {
+    "function": "PI",
+    "formula": "=PI()",
+    "expected": "3.141592653589793"
+  },
+  {
+    "function": "EXP",
+    "formula": "=EXP(1)",
+    "expected": "2.718281828459045"
+  },
+  {
+    "function": "LN",
+    "formula": "=LN(EXP(2))",
+    "expected": "2"
+  },
+  {
+    "function": "LOG",
+    "formula": "=LOG(8,2)",
+    "expected": "3"
+  },
+  {
+    "function": "LOG10",
+    "formula": "=LOG10(1000)",
+    "expected": "3"
+  },
+  {
+    "function": "SIN",
+    "formula": "=SIN(RADIANS(30))",
+    "expected": "0.5"
+  },
+  {
+    "function": "COS",
+    "formula": "=COS(PI())",
+    "expected": "-1"
+  },
+  {
+    "function": "TAN",
+    "formula": "=TAN(PI()/4)",
+    "expected": "1"
+  },
+  {
+    "function": "ASIN",
+    "formula": "=DEGREES(ASIN(0.5))",
+    "expected": "30"
+  },
+  {
+    "function": "ACOS",
+    "formula": "=ACOS(1)",
+    "expected": "0"
+  },
+  {
+    "function": "ATAN",
+    "formula": "=DEGREES(ATAN(1))",
+    "expected": "45"
+  },
+  {
+    "function": "ATAN2",
+    "formula": "=DEGREES(ATAN2(-1,1))",
+    "expected": "135"
+  },
+  {
+    "function": "SINH",
+    "formula": "=SINH(1)",
+    "expected": "1.1752011936438014"
+  },
+  {
+    "function": "COSH",
+    "formula": "=COSH(1)",
+    "expected": "1.5430806348152437"
+  },
+  {
+    "function": "TANH",
+    "formula": "=TANH(1)",
+    "expected": "0.7615941559557649"
+  },
+  {
+    "function": "ASINH",
+    "formula": "=ASINH(1)",
+    "expected": "0.881373587019543"
+  },
+  {
+    "function": "ACOSH",
+    "formula": "=ACOSH(2)",
+    "expected": "1.3169578969248166"
+  },
+  {
+    "function": "ATANH",
+    "formula": "=ATANH(0.5)",
+    "expected": "0.5493061443340548"
+  },
+  {
+    "function": "DEGREES",
+    "formula": "=DEGREES(PI())",
+    "expected": "180"
+  },
+  {
+    "function": "RADIANS",
+    "formula": "=RADIANS(180)",
+    "expected": "3.141592653589793"
+  },
+  {
+    "function": "SUM",
+    "formula": "=SUM(A1:A3)",
+    "expected": "6"
+  },
+  {
+    "function": "SUMIF",
+    "formula": "=SUMIF(A1:A3,\">1\",B1:B3)",
+    "expected": "50"
+  },
+  {
+    "function": "AVERAGE",
+    "formula": "=AVERAGE(A1:A3)",
+    "expected": "2"
+  },
+  {
+    "function": "AVERAGEA",
+    "formula": "=AVERAGEA(1,TRUE,0)",
+    "expected": "0.6666666666666666"
+  },
+  {
+    "function": "AVERAGEIF",
+    "formula": "=AVERAGEIF(A1:A3,\">1\",B1:B3)",
+    "expected": "25"
+  },
+  {
+    "function": "MIN",
+    "formula": "=MIN(A1:A3)",
+    "expected": "1"
+  },
+  {
+    "function": "MINA",
+    "formula": "=MINA(2,FALSE)",
+    "expected": "0"
+  },
+  {
+    "function": "MAX",
+    "formula": "=MAX(A1:A3)",
+    "expected": "3"
+  },
+  {
+    "function": "MAXA",
+    "formula": "=MAXA(0,TRUE)",
+    "expected": "1"
+  },
+  {
+    "function": "COUNT",
+    "formula": "=COUNT(A1:A3)",
+    "expected": "3"
+  },
+  {
+    "function": "COUNTA",
+    "formula": "=COUNTA(A1:A3,\"text\")",
+    "expected": "4"
+  },
+  {
+    "function": "STDEV.S",
+    "formula": "=STDEV.S(A1:A3)",
+    "expected": "1"
+  },
+  {
+    "function": "STDEV.P",
+    "formula": "=STDEV.P(A1:A3)",
+    "expected": "0.816496580927726"
+  },
+  {
+    "function": "STDEV",
+    "formula": "=STDEV(A1:A3)",
+    "expected": "1"
+  },
+  {
+    "function": "STDEVP",
+    "formula": "=STDEVP(A1:A3)",
+    "expected": "0.816496580927726"
+  },
+  {
+    "function": "STDEVA",
+    "formula": "=STDEVA(1,2,3)",
+    "expected": "1"
+  },
+  {
+    "function": "STDEVPA",
+    "formula": "=STDEVPA(1,2,3)",
+    "expected": "0.816496580927726"
+  },
+  {
+    "function": "IF",
+    "formula": "=IF(2>1,7,9)",
+    "expected": "7"
+  },
+  {
+    "function": "AND",
+    "formula": "=AND(TRUE,1)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "OR",
+    "formula": "=OR(FALSE,TRUE)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "NOT",
+    "formula": "=NOT(FALSE)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "XOR",
+    "formula": "=XOR(TRUE,FALSE)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "SWITCH",
+    "formula": "=SWITCH(2,1,\"one\",2,\"two\",\"other\")",
+    "expected": "two"
+  },
+  {
+    "function": "CONCAT",
+    "formula": "=CONCAT(\"a\",A1:A3)",
+    "expected": "a123"
+  },
+  {
+    "function": "CONCATENATE",
+    "formula": "=CONCATENATE(\"a\",\"b\")",
+    "expected": "ab"
+  },
+  {
+    "function": "LEFT",
+    "formula": "=LEFT(\"abcd\",2)",
+    "expected": "ab"
+  },
+  {
+    "function": "RIGHT",
+    "formula": "=RIGHT(\"abcd\",2)",
+    "expected": "cd"
+  },
+  {
+    "function": "MID",
+    "formula": "=MID(\"abcd\",2,2)",
+    "expected": "bc"
+  },
+  {
+    "function": "LEN",
+    "formula": "=LEN(\"abcd\")",
+    "expected": "4"
+  },
+  {
+    "function": "FIND",
+    "formula": "=FIND(\"b\",\"abcd\")",
+    "expected": "2"
+  },
+  {
+    "function": "REPLACE",
+    "formula": "=REPLACE(\"abcd\",2,2,\"Z\")",
+    "expected": "aZd"
+  },
+  {
+    "function": "SUBSTITUTE",
+    "formula": "=SUBSTITUTE(\"aba\",\"a\",\"x\")",
+    "expected": "xbx"
+  },
+  {
+    "function": "TRIM",
+    "formula": "=TRIM(\" a   b \")",
+    "expected": "a b"
+  },
+  {
+    "function": "UPPER",
+    "formula": "=UPPER(\"abc\")",
+    "expected": "ABC"
+  },
+  {
+    "function": "LOWER",
+    "formula": "=LOWER(\"ABC\")",
+    "expected": "abc"
+  },
+  {
+    "function": "DATE",
+    "formula": "=DATE(2024,1,1)",
+    "expected": "45292"
+  },
+  {
+    "function": "DATEDIF",
+    "formula": "=DATEDIF(DATE(2024,1,1),DATE(2024,2,1),\"D\")",
+    "expected": "31"
+  },
+  {
+    "function": "DAYS",
+    "formula": "=DAYS(DATE(2024,2,1),DATE(2024,1,1))",
+    "expected": "31"
+  },
+  {
+    "function": "EDATE",
+    "formula": "=EDATE(DATE(2024,1,1),1)",
+    "expected": "45323"
+  },
+  {
+    "function": "EOMONTH",
+    "formula": "=EOMONTH(DATE(2024,1,1),1)",
+    "expected": "45351"
+  },
+  {
+    "function": "DAY",
+    "formula": "=DAY(DATE(2024,2,29))",
+    "expected": "29"
+  },
+  {
+    "function": "MONTH",
+    "formula": "=MONTH(DATE(2024,2,29))",
+    "expected": "2"
+  },
+  {
+    "function": "YEAR",
+    "formula": "=YEAR(DATE(2024,2,29))",
+    "expected": "2024"
+  },
+  {
+    "function": "WEEKDAY",
+    "formula": "=WEEKDAY(DATE(2024,1,1),2)",
+    "expected": "1"
+  },
+  {
+    "function": "WEEKNUM",
+    "formula": "=WEEKNUM(DATE(2024,1,1),2)",
+    "expected": "1"
+  },
+  {
+    "function": "ISOWEEKNUM",
+    "formula": "=ISOWEEKNUM(DATE(2024,1,1))",
+    "expected": "1"
+  },
+  {
+    "function": "TIME",
+    "formula": "=TIME(12,0,0)",
+    "expected": "0.5"
+  },
+  {
+    "function": "HOUR",
+    "formula": "=HOUR(TIME(12,34,56))",
+    "expected": "12"
+  },
+  {
+    "function": "MINUTE",
+    "formula": "=MINUTE(TIME(12,34,56))",
+    "expected": "34"
+  },
+  {
+    "function": "SECOND",
+    "formula": "=SECOND(TIME(12,34,56))",
+    "expected": "56"
+  },
+  {
+    "function": "TODAY",
+    "formula": "=YEAR(TODAY())>=2020",
+    "expected": "TRUE"
+  },
+  {
+    "function": "NOW",
+    "formula": "=NOW()>=TODAY()",
+    "expected": "TRUE"
+  },
+  {
+    "function": "VLOOKUP",
+    "formula": "=VLOOKUP(2,A1:B3,2,FALSE)",
+    "expected": "20"
+  },
+  {
+    "function": "HLOOKUP",
+    "formula": "=HLOOKUP(10,A1:B3,2,FALSE)",
+    "expected": "20"
+  },
+  {
+    "function": "INDEX",
+    "formula": "=INDEX(A1:B3,2,2)",
+    "expected": "20"
+  },
+  {
+    "function": "MATCH",
+    "formula": "=MATCH(2,A1:A3,0)",
+    "expected": "2"
+  },
+  {
+    "function": "CHOOSE",
+    "formula": "=CHOOSE(2,\"a\",\"b\")",
+    "expected": "b"
+  },
+  {
+    "function": "ADDRESS",
+    "formula": "=ADDRESS(2,2)",
+    "expected": "$B$2"
+  },
+  {
+    "function": "ROW",
+    "formula": "=ROW(A3)",
+    "expected": "3"
+  },
+  {
+    "function": "COLUMN",
+    "formula": "=COLUMN(B1)",
+    "expected": "2"
+  },
+  {
+    "function": "INDIRECT",
+    "formula": "=INDIRECT(\"B2\")",
+    "expected": "20"
+  },
+  {
+    "function": "TRANSPOSE",
+    "formula": "=TRANSPOSE(A1:A3)",
+    "expected": "1"
+  },
+  {
+    "function": "ISBLANK",
+    "formula": "=ISBLANK(Y255)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISNUMBER",
+    "formula": "=ISNUMBER(1)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISTEXT",
+    "formula": "=ISTEXT(\"abc\")",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISNONTEXT",
+    "formula": "=ISNONTEXT(1)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISLOGICAL",
+    "formula": "=ISLOGICAL(TRUE)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISERROR",
+    "formula": "=ISERROR(1/0)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISERR",
+    "formula": "=ISERR(1/0)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISNA",
+    "formula": "=ISNA(MATCH(9,A1:A3,0))",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISEVEN",
+    "formula": "=ISEVEN(4)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ISODD",
+    "formula": "=ISODD(3)",
+    "expected": "TRUE"
+  },
+  {
+    "function": "ERROR.TYPE",
+    "formula": "=ERROR.TYPE(1/0)",
+    "expected": "2"
+  }
+]

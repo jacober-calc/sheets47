@@ -69,35 +69,24 @@ namespace Spreader {
 
         template<Numeric::RoundMode Mode>
         struct RoundToPrecision {
-            constexpr auto operator()(Number val, Number precision) const noexcept -> Number {
-    
-                double digits = std::round(precision.m_value);
-                
-                if (digits >= 0) {
-                    if (digits > std::numeric_limits<double>::max_digits10)
-                        digits = std::numeric_limits<double>::max_digits10;
-                    
-                    double power = std::pow(10., digits);
-                    SPR_ASSERT_LOGIC(!std::isinf(power));
-                    double multiplied = val.m_value * power;
-                    if (std::isinf(multiplied))
-                        return val;
-                    multiplied = Numeric::round<Mode>(multiplied);
-                    return Number(multiplied / power);
-                    
-                } else {
-                    
-                    if (digits < -std::numeric_limits<double>::max_digits10)
-                        digits = -std::numeric_limits<double>::max_digits10;
-                    
-                    double power = std::pow(10., -digits);
-                    SPR_ASSERT_LOGIC(power != 0);
-                    double divided = val.m_value / power;
-                    if (std::isinf(divided))
-                        return val;
-                    divided = Numeric::round<Mode>(divided);
-                    return Number(divided * power);
+            static auto roundMagnitude(double value) noexcept -> double {
+                if constexpr(Mode==Numeric::RoundMode::Round)return std::round(value);
+                // ROUNDUP/ROUNDDOWN act away from/toward zero, including negatives.
+                return std::copysign(Numeric::round<Mode>(std::fabs(value)),value);
+            }
+            auto operator()(Number val, Number precision) const noexcept -> double {
+                double digits=std::trunc(precision.value()),value=val.value();
+                if(digits>=0){
+                    if(digits>308)return value;
+                    double power=std::pow(10.,digits),scaled=value*power;
+                    if(!std::isfinite(scaled))return value;
+                    return roundMagnitude(scaled)/power;
                 }
+                if(digits< -308)return 0.;
+                double power=std::pow(10.,-digits);
+                // Return double so nonfinite rounding results use normal #NUM!
+                // conversion rather than entering Number as an invalid value.
+                return roundMagnitude(value/power)*power;
             }
         };
 

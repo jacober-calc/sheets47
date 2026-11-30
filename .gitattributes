@@ -17,3 +17,6 @@ Makefile text eol=lf
 *.pg5 binary
 # Preserve exact vendored snapshot/notice bytes for provenance checksums.
 third_party/** -text
+
+# Retained upstream patch context intentionally preserves original whitespace.
+third_party/**/LOCAL.patch -whitespace

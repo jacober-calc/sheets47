@@ -93,7 +93,7 @@ namespace Spreader {
                 }
             }
             
-            auto result() const noexcept -> Scalar {
+            auto result() const -> Scalar {
                 if (this->m_error) {
                     return *this->m_error;
                 } else {
@@ -108,7 +108,7 @@ namespace Spreader {
         private:
             
             template<unsigned I = maxArgs>
-            auto invoke() const noexcept -> Scalar {
+            auto invoke() const -> Scalar {
                 
                 if (m_argCount == I) {
                     return ApplyN<I>(this->makeOp(), this->m_args);
@@ -167,7 +167,7 @@ namespace Spreader {
                 }
             }
             
-            auto result() const noexcept -> Scalar {
+            auto result() const -> Scalar {
                 if (this->m_error) {
                     return *this->m_error;
                 } else {

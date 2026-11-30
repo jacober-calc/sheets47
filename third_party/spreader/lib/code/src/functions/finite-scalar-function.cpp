@@ -9,6 +9,8 @@
 #include "../scalar-boolean-functions.h"
 #include "../scalar-info-functions.h"
 
+#include "engine/spreader_scientific.hpp"
+
 #include <tuple>
 
 namespace Spreader {
@@ -168,4 +170,32 @@ namespace Spreader {
     SPR_MAP_FUNCTION(FunctionId::Weekday,       "WEEKDAY",    ScalarWeekday);
     SPR_MAP_FUNCTION(FunctionId::WeekNum,       "WEEKNUM",    ScalarWeekNum);
     SPR_MAP_FUNCTION(FunctionId::Year,          "YEAR",       ScalarYear);
+
+    // Sheets47 additions use the same scalar/coercion/evaluation machinery.
+    using namespace Sheets47Scientific;
+    SPR_MAP_FUNCTION(FunctionId::Abs, "ABS", ScalarUnary<Unary::Abs>);
+    SPR_MAP_FUNCTION(FunctionId::Sqrt, "SQRT", ScalarUnary<Unary::Sqrt>);
+    SPR_MAP_FUNCTION(FunctionId::Exp, "EXP", ScalarUnary<Unary::Exp>);
+    SPR_MAP_FUNCTION(FunctionId::Ln, "LN", ScalarUnary<Unary::Ln>);
+    SPR_MAP_FUNCTION(FunctionId::Log10, "LOG10", ScalarUnary<Unary::Log10>);
+    SPR_MAP_FUNCTION(FunctionId::Sin, "SIN", ScalarUnary<Unary::Sin>);
+    SPR_MAP_FUNCTION(FunctionId::Cos, "COS", ScalarUnary<Unary::Cos>);
+    SPR_MAP_FUNCTION(FunctionId::Tan, "TAN", ScalarUnary<Unary::Tan>);
+    SPR_MAP_FUNCTION(FunctionId::Asin, "ASIN", ScalarUnary<Unary::Asin>);
+    SPR_MAP_FUNCTION(FunctionId::Acos, "ACOS", ScalarUnary<Unary::Acos>);
+    SPR_MAP_FUNCTION(FunctionId::Atan, "ATAN", ScalarUnary<Unary::Atan>);
+    SPR_MAP_FUNCTION(FunctionId::Sinh, "SINH", ScalarUnary<Unary::Sinh>);
+    SPR_MAP_FUNCTION(FunctionId::Cosh, "COSH", ScalarUnary<Unary::Cosh>);
+    SPR_MAP_FUNCTION(FunctionId::Tanh, "TANH", ScalarUnary<Unary::Tanh>);
+    SPR_MAP_FUNCTION(FunctionId::Asinh, "ASINH", ScalarUnary<Unary::Asinh>);
+    SPR_MAP_FUNCTION(FunctionId::Acosh, "ACOSH", ScalarUnary<Unary::Acosh>);
+    SPR_MAP_FUNCTION(FunctionId::Atanh, "ATANH", ScalarUnary<Unary::Atanh>);
+    SPR_MAP_FUNCTION(FunctionId::Degrees, "DEGREES", ScalarUnary<Unary::Degrees>);
+    SPR_MAP_FUNCTION(FunctionId::Radians, "RADIANS", ScalarUnary<Unary::Radians>);
+    SPR_MAP_FUNCTION(FunctionId::Fact, "FACT", ScalarUnary<Unary::Fact>);
+    SPR_MAP_FUNCTION(FunctionId::Power, "POWER", ScalarPowerFunction);
+    SPR_MAP_FUNCTION(FunctionId::Log, "LOG", ScalarLog);
+    SPR_MAP_FUNCTION(FunctionId::Pi, "PI", ScalarPi);
+    SPR_MAP_FUNCTION(FunctionId::Atan2, "ATAN2", ScalarAtan2);
+    SPR_MAP_FUNCTION(FunctionId::Trunc, "TRUNC", ScalarTrunc);
 }

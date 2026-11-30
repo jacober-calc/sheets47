@@ -6,6 +6,30 @@ build input. No build command downloads dependencies, installs system software,
 changes firmware, or runs cleanup. Host work uses the normal C++ compiler;
 DMCP5 work uses the ARM compiler below. TI CEdev tools are unrelated.
 
+## Required checks for significant changes
+
+Run `python3 -B tools/check.py` (or `make check`) after significant changes and
+before copying a new build into the DM32 directory. It runs the normal and
+sanitized integration suites, 1,047 independent math/function cases in each,
+the ARM build, host persistence and actual-application PG5Dock checks. It then
+refreshes screenshots, provenance checks and the matching local review package.
+No step deletes files or installs the result on a calculator.
+
+The retained references in `tests/function_cases.json` were generated with
+80-digit mpmath arithmetic. Routine checks use only Python's standard library;
+mpmath is needed only for deliberate regeneration with
+`python3 -B tests/generate_function_cases.py`. Binary64 input and intermediate
+rounding policy, relative tolerances and the generator's identity are retained.
+Zero cannot pass for a tiny nonzero expected answer.
+
+PG5Dock loads the actual release `.pg5` and evaluates the same references as
+Boolean checks in bounded public test workbooks. Every result is compared
+against separate constant TRUE/FALSE workbooks, using aggregate pass/presence counts and positive/negative controls.
+The tests include negative controls, numeric errors, categorized menu insertion,
+save/reopen, simulated off/on and original DMCP5 3.58 menus. Output stays under
+`build/pg5dock-functions-*/`; `build/pg5dock-validation.json` identifies the tested
+artifact. This is simulator evidence, not a physical DM32 measurement.
+
 ## Host checks and graphical view
 
 Requirements: Python 3 and a host compiler with C++20 support (tested with GCC
@@ -16,7 +40,9 @@ python3 -B tools/build.py host --jobs 2
 python3 -B tools/host_viewer.py
 ```
 
-The first command builds and runs the checks. The second opens an optional Tk
+The first command builds and runs the checks, including all 107 registered
+functions, scientific domains, categorized-menu insertion, bounded spills and
+allocation failure in the expanded function families. The second opens an optional Tk
 window showing the actual application's monochrome renderer and Spreader
 backend. It needs Python's standard tkinter module and a graphical session.
 It is a host interface, not a DMCP5 emulator. Its data is confined to
@@ -68,8 +94,10 @@ PG5Dock now accepts interface 3.18 and has an exact-hash DMCP5 3.58 profile,
 alongside 3.56. It starts at the original DMCP menu, ready to load a `.pg5`.
 The current Sheets47 artifact passed native Setup/USB/System menu and return,
 serial-console toggle, simulated USB ownership, save/reopen and off/on checks.
-The installed GUI also passed DMCP → Sheets47 → USB → DMCP. This remains selected
-ROM execution with bridged I/O; physical DM32 trials are still required.
+An earlier build also passed the installed GUI workflow DMCP → Sheets47 → USB
+→ DMCP; the matching report states whether the GUI was retested for the current
+artifact. This remains selected ROM execution with bridged I/O; physical DM32
+trials are still required.
 
 The local `build/pg5dock-validation.json` report identifies the tested binary.
 Release preparation includes it only when it matches the current artifact;
@@ -124,7 +152,8 @@ The build records actual requirements and must fit those regions.
 
 An engine exception does not imply a transaction succeeded; see the adapter
 and failure tests. A linked `.pg5` is not proof of device compatibility. Real
-DM42n and DM32 keymap, memory, filesystem, and power trials are still required.
+DM32 keymap, memory, filesystem, and power trials are still required. DM42n
+support would need separate implementation and validation.
 See [the user guide](user-guide.md) and [validation record](validation-0.1.0.md).
 
 ## Dependencies and transparency

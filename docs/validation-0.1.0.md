@@ -1,6 +1,6 @@
 # sheets47 0.1.0 validation
 
-Recorded 29 November 2026. Version 0.1.0 on `dev`, including DMCP5 3.58 menu integration.
+Recorded 29 November 2026. Version 0.1.0 on `dev`, including the 107-function catalog and scientific additions.
 **Status: host-tested and cross-linked; DMCP5 3.58 menus qualified in PG5Dock; physical DM32 trial outstanding.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
@@ -16,24 +16,24 @@ and its downstream dependencies.
 ## Artifact and platform
 
 - Program: `sheets47`; metadata version `0.1.0`.
-- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 455,900 bytes.
-- SHA-256: `4d6b58e457a62e17c72f29e6dd66145dd73861d75175918f9956e3e735425b61`.
+- Artifact: `dist/sheets47-0.1.0/sheets47.pg5`, 517,836 bytes.
+- SHA-256: `9f2a7ce33d484efd7670cca15c5958129645d6d831a3fe105f86d9b22dfa1ae8`.
 - DMCP5 interface requirement: 3.18, from the pinned official SDK 3.58.
 - Required system keymap: DM32 (`0x32334d44`); the previous wildcard is removed.
 - No QSPI payload or firmware update; USB and serial-console services are supplied by DMCP5.
 - ARM compiler: arm-none-eabi-g++ (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623.
 - Host compiler: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0.
-- Exact dependency revisions, original checksums and seven Spreader/one helper
+- Exact dependency revisions, original checksums and 18 Spreader/one helper
   source patches are recorded in `third_party/`; `tools/vendor_audit.py` passes.
 
 ## Link measurements
 
 | Item | Bytes | What this proves |
 | --- | ---: | --- |
-| Flash image before loader digest | 455,880 / 1,048,576 | Fits the selected SDK program region |
-| `.data` | 984 | Initialized application RAM section |
-| `.bss` | 1,296 | Zero-initialized application RAM section |
-| `.data + .bss` | 2,280 / 8,192 | Fits the selected static RAM region |
+| Flash image before loader digest | 517,816 / 1,048,576 | Fits the selected SDK program region |
+| `.data` | 1,080 | Initialized application RAM section |
+| `.bss` | 1,392 | Zero-initialized application RAM section |
+| `.data + .bss` | 2,472 / 8,192 | Fits the selected static RAM region |
 | Largest reported compiled function frame | 632 | Compiler report only; not total call-stack use |
 
 The ordinary `size` summary classifies some flash-resident tables as “data”.
@@ -44,17 +44,18 @@ The INFO screen exposes current target free/largest heap for future trials.
 
 ## Host evidence
 
-- 3054 checks passed with the actual patched Spreader backend.
-- 72 successive C++ allocation failure points and
-  92 project `malloc`/`realloc` failure points
+- 6648 checks passed with the actual patched Spreader backend.
+- 54 successive C++ allocation failure points and
+  74 project `malloc`/`realloc` failure points
   passed for candidate cell edits, preserving old contents and continued use.
 - AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer passed the
-  same 3054 checks. The sanitizer run required execution outside the
-  sandbox because LeakSanitizer cannot inspect its threads under tracing.
+  same 6648 integration checks plus the independent function cases.
 - Formula results, dependency updates, invalid syntax, division errors, cycles,
   relative/absolute references, captured clipboard contents, insert/delete/fill,
   clustered/scattered 256-cell sheets, and forward/reverse 128-formula chains
-  are exercised. Whole-row/column ranges and unsupported arrays are rejected.
+  are exercised. Bounded result ranges and TRANSPOSE participate in source-only
+  persistence and structural history; oversized output and direct whole-row/column
+  ranges are rejected.
 - Save/load preserves formulas, formats and viewport; corrupt latest generations
   fall back. Partial data/header writes, unavailable storage, and a failed Save
   after recovery from a corrupt newer generation preserve a usable prior save.
@@ -83,10 +84,10 @@ The INFO screen exposes current target free/largest heap for future trials.
   total 18.50, reopen and edit quantity B2 to obtain 23.50, save again, then
   reopen in another process and recover 23.50. This verifies the host FilePort,
   not the device filesystem.
-- The complete normal host suite took 71.25 ms in this run;
-  the sanitizer run took 810.64 ms. These are test-suite times,
+- The complete normal host suite took 124.16 ms in this run;
+  the sanitizer run took 1223.86 ms. These are test-suite times,
   not calculator response measurements or benchmark guarantees.
-- Instrumented host C++ peak live allocation: 266,020
+- Instrumented host C++ peak live allocation: 267,418
   bytes across the suite. This excludes direct libc allocations, renderer memory
   allocated on the host test stack, runtime overhead and target ABI differences.
   It must not be presented as total calculator heap use.
@@ -103,20 +104,28 @@ partially constructed tiles retained after failure; unconditional pointer
 cleanup in the tile destructor fixed them. The earlier diagnostic is retained
 locally in `build/qualification/asan-before-tile-cleanup-fix.log`.
 
-ABS/SQRT are absent from this Spreader revision and are not offered. The nine
-exposed functions are tested. All changes and before/after fingerprints are
-reviewable in the dependency patch files; original license notices remain.
+The shared catalog exposes 82 upstream names plus 25 scientific additions in
+Spreader's scalar evaluator. All 107 have independent examples. Both host modes
+also pass 1,047 retained high-precision reference
+cases, covering numeric ranges, tiny nonzero results, ATAN2 quadrants, rounding,
+statistics, domains/errors, precedence, dates and text. PG5Dock executes the same
+references in the actual release ARM binary against separate constant-result
+workbooks with TRUE/FALSE controls and checked pass/presence totals covering every predicate.
+
+These tests found and fixed signed-number precedence, MAX initialization for
+zero/negative data, negative ROUNDUP/ROUNDDOWN semantics, precision clamping,
+TRIM internal spaces, HOUR/MINUTE extraction, digit-bearing function names and
+spill relocation during insertion. Extended C++/C allocation sweeps also pass.
+Changes and before/after fingerprints are reviewable in the dependency patch
+files; original license notices remain. See [function reference](functions.md)
+and [required checks](building.md#required-checks-for-significant-changes).
 
 ## Hardware work still required
 
-The matching ARM artifact passed native DMCP5 3.58 Setup/USB/System menus,
-console toggle, modeled USB transfer/eject, demo pixel comparison, save/reopen
-and simulated off/on in PG5Dock. The installed GUI also passed the DMCP
-load/return workflow. These are selected ROM routines with bridged I/O,
-not a full FreeRTOS/TinyUSB cold boot or physical hardware qualification.
+The matching ARM artifact passed 1,047 independent function cases and 17 frame comparisons in PG5Dock, including native DMCP5 3.58 Setup/USB/Settings/System menus, console toggle, modeled transfer/eject, demo pixels, categorized function insertion, save/reopen, simulated off/on and return to the original DMCP launcher. These are selected ROM routines with bridged I/O, not physical DM32 qualification. The GUI was not retested for this artifact.
 
 Use public sample workbooks with a recoverable calculator backup. Record each
-DM42n/DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
+DM32 model, firmware/interface, keymap/overlay, artifact hash, free/largest
 heap, actual stack high-water, load/edit/save timing, and observed outcomes.
 Verify every input/softkey, screen row updates, automatic and explicit off,
 draft/committed-state resume, USB disk handoff, full-storage/failed-close behavior,

@@ -12,7 +12,7 @@ current behavior and its limits; unimplemented proposals below remain proposals.
 
 Sheets47 is a graphical spreadsheet. The normal workspace must show cells in a
 familiar grid with column letters, row numbers, an active cell, range selection,
-formula/value editing, and scrolling. The DM32/DM42n screen is the principal
+formula/value editing, and scrolling. The DM32 screen is the principal
 workspace; softkeys and keypad actions operate on the visible worksheet.
 
 This product requirement comes before engine preference. “Headless” refers only
@@ -35,9 +35,9 @@ They are design artifacts with a substitute font, not running calculator output.
 
 ## Platform and application model
 
-Deliver a standalone `sheets47.pg5` for DMCP5. DM42n and DM32 are the intended
-hardware targets; C47/R47 describe calculator software and associated key
-layouts. Loading Sheets47 replaces the active calculator program until that
+Deliver a standalone `sheets47.pg5` for DMCP5 on DM32. DM42n support would
+require separate work and validation. The "47" name refers only to layout
+resemblance to C47/R47. Loading Sheets47 replaces the active calculator program until that
 program is loaded again. Do not assume access to C47's engine, registers, fonts,
 or state while Sheets47 is running. Original DM42 `.pgm` support is outside the
 initial scope.
@@ -101,8 +101,9 @@ Initial menu proposal:
 | Range | COPY | PASTE | FILL | INSERT | CLEAR | BACK |
 
 Use logical actions independent of physical key numbers: move, edit, commit,
-cancel, backspace, shift, alpha, and softkey. DM32/DM42n keymap behavior must be
-verified separately, including C47/R47 overlays. A numeric-key navigation mode
+cancel, backspace, shift, alpha, and softkey. The DM32 keymap behavior must be
+verified on hardware. Printed scientific legends do not invoke spreadsheet
+functions; those use categorized menus. A numeric-key navigation mode
 must be distinct from editing so typing a digit cannot unexpectedly move the
 cursor. An A1 cell-reference picker and function menu can reduce alpha typing.
 The worksheet notation remains provisional until the selected engine's

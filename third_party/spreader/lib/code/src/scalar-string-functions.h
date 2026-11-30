@@ -17,7 +17,17 @@ namespace Spreader {
 
         struct Trim {
             auto operator()(const String & val) const -> String
-                { return val.trim(); }
+            {
+                // Spreadsheet TRIM collapses internal ASCII spaces as well.
+                StringBuilder builder;
+                bool written=false,pendingSpace=false;
+                for(char32_t c:String::utf32_view(val)){
+                    if(c==U' '){pendingSpace=written;continue;}
+                    if(pendingSpace)builder.append(U' ');
+                    builder.append(c);written=true;pendingSpace=false;
+                }
+                return builder.build();
+            }
         };
         
         struct Upper {

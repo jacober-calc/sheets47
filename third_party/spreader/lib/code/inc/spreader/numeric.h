@@ -157,7 +157,7 @@ namespace Spreader::Numeric {
             return m_value;
         }
     private:
-        T m_value = std::numeric_limits<T>::min();
+        T m_value = std::numeric_limits<T>::lowest();
     };
     
     template<std::totally_ordered T>
