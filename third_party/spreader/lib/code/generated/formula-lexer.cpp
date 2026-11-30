@@ -788,6 +788,10 @@ goto find_rule; \
     static auto parseRow(const char * str) -> std::optional<SizeType>;
     static auto parseDouble(const char * str) -> std::optional<double>;
 
+    // Sheets47: formulas are scanned only from in-memory buffers, which never
+    // refill, so the default stdio YY_INPUT (fread/getc) is unreachable.
+    #define YY_INPUT(buf, result, max_size) ((void)(buf), (void)(max_size), (result) = YY_NULL)
+
 /*column       ([A-Z]{1,2}|[A-W][A-Z]{1,2}|"X"[A-E][A-Z]|"XF"[A-D])*/
 
 #define INITIAL 0

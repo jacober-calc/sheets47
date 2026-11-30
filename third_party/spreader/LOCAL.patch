@@ -1,6 +1,17 @@
 --- a/lib/code/generated/formula-lexer.cpp
 +++ b/lib/code/generated/formula-lexer.cpp
-@@ -1251,6 +1251,32 @@
+@@ -787,6 +787,10 @@
+     static auto parseColumn(const char * str) -> std::optional<SizeType>;
+     static auto parseRow(const char * str) -> std::optional<SizeType>;
+     static auto parseDouble(const char * str) -> std::optional<double>;
++
++    // Sheets47: formulas are scanned only from in-memory buffers, which never
++    // refill, so the default stdio YY_INPUT (fread/getc) is unreachable.
++    #define YY_INPUT(buf, result, max_size) ((void)(buf), (void)(max_size), (result) = YY_NULL)
+ 
+ /*column       ([A-Z]{1,2}|[A-W][A-Z]{1,2}|"X"[A-E][A-Z]|"XF"[A-D])*/
+ 
+@@ -1251,6 +1255,32 @@
  case 30:
  YY_RULE_SETUP
  {
@@ -33,7 +44,7 @@
                                  if (auto res = parseColumn(yytext))
                                      return Parser::make_COLUMN(*res);
                                  return Parser::make_OUT_OF_RANGE_COLUMN();
-@@ -1277,17 +1303,16 @@
+@@ -1277,17 +1307,16 @@
  case 33:
  YY_RULE_SETUP
  {
@@ -56,7 +67,7 @@
                              }
  	YY_BREAK
  case 35:
-@@ -1990,7 +2015,9 @@
+@@ -1990,7 +2019,9 @@
  	b->yy_fill_buffer = 0;
  	b->yy_buffer_status = YY_BUFFER_NEW;
  
@@ -67,7 +78,7 @@
  
  	return b;
  }
-@@ -2054,8 +2081,9 @@
+@@ -2054,8 +2085,9 @@
  {
  	struct yyguts_t * yyg = (struct yyguts_t*)yyscanner;
  	(void)yyg;
@@ -166,6 +177,19 @@
              -> FormulaCellExtensionPtr { 
              
              return FormulaCellExtensionPtr(new FormulaCellExtension(parent, std::forward<T>(val))); 
+--- a/lib/code/inc/spreader/error-handling.h
++++ b/lib/code/inc/spreader/error-handling.h
+@@ -24,6 +24,10 @@
+             os_log(OS_LOG_DEFAULT, "fatal error: %s\n", message);
+         #elif defined(__EMSCRIPTEN__)
+             emscripten_log(EM_LOG_ERROR, "fatal error: %s\n", message);
++        #elif defined(SHEETS47_DMCP5)
++            // Sheets47 DMCP5: there is no console stream; abort() reaches the
++            // platform _exit handler, which reports the stop on the display.
++            (void)message;
+         #else
+             fprintf(stderr, "fatal error: %s\n", message);
+         #endif
 --- a/lib/code/inc/spreader/floating-decimal.h
 +++ b/lib/code/inc/spreader/floating-decimal.h
 @@ -29,7 +29,8 @@
@@ -178,6 +202,61 @@
          
      public:
          explicit FloatingDecimal(Number n) noexcept;
+@@ -59,8 +60,18 @@
+                 SPR_ASSERT_INPUT(digit <= 9);
+                 SPR_ASSERT_INPUT(m_exponent == 0);
+                 uint64_t newMantissa = m_mantissa * 10 + digit;
+-                if (newMantissa > maxDecimalMantissa)
+-                    return false;
++                if (newMantissa > maxDecimalMantissa) {
++                    // Sheets47: keep the leading 17 significant digits, as
++                    // spreadsheets keep a bounded precision, instead of
++                    // rejecting a long literal. The first dropped digit rounds
++                    // half up; a dropped integer digit still scales the value.
++                    if (!m_dropped)
++                        m_roundUp = digit >= 5;
++                    m_dropped = true;
++                    if (!m_inFraction)
++                        ++m_droppedDigits;
++                    return true;
++                }
+                 m_mantissa = newMantissa;
+                 if (m_inFraction)
+                     m_fractionCount++;
+@@ -82,7 +93,7 @@
+             auto addExponentDigit(unsigned digit) noexcept -> bool {
+                 SPR_ASSERT_INPUT(digit <= 9);
+                 int32_t newExponent = m_exponent * 10 + m_exponentSign * int32_t(digit);
+-                int32_t fullExponent = newExponent - m_fractionCount + (m_mantissaDigitsCount - 1);
++                int32_t fullExponent = newExponent - m_fractionCount + m_droppedDigits + (m_mantissaDigitsCount - 1);
+                 if (fullExponent < minDecPower || fullExponent >= maxDecPower) {
+                     return false;
+                 }
+@@ -92,7 +103,13 @@
+             
+             auto build() const noexcept -> FloatingDecimal {
+                 
+-                return FloatingDecimal(m_negative, m_mantissa, m_exponent - m_fractionCount);
++                uint64_t mantissa = m_mantissa;
++                int32_t exponent = m_exponent - m_fractionCount + m_droppedDigits;
++                if (m_roundUp && ++mantissa > maxDecimalMantissa) {
++                    mantissa /= 10;
++                    ++exponent;
++                }
++                return FloatingDecimal(m_negative, mantissa, exponent);
+             }
+             
+         private:
+@@ -103,6 +120,9 @@
+             uint64_t m_mantissa = 0;
+             int32_t m_exponent = 0;
+             int32_t m_fractionCount = 0;
++            int32_t m_droppedDigits = 0;
++            bool m_dropped = false;
++            bool m_roundUp = false;
+         };
+ 
+     private:
 --- a/lib/code/inc/spreader/numeric.h
 +++ b/lib/code/inc/spreader/numeric.h
 @@ -157,7 +157,7 @@
@@ -293,7 +372,18 @@
                      } else {
 --- a/lib/code/src/formula.l
 +++ b/lib/code/src/formula.l
-@@ -95,6 +95,32 @@
+@@ -24,6 +24,10 @@
+     static auto parseColumn(const char * str) -> std::optional<SizeType>;
+     static auto parseRow(const char * str) -> std::optional<SizeType>;
+     static auto parseDouble(const char * str) -> std::optional<double>;
++
++    // Sheets47: formulas are scanned only from in-memory buffers, which never
++    // refill, so the default stdio YY_INPUT (fread/getc) is unreachable.
++    #define YY_INPUT(buf, result, max_size) ((void)(buf), (void)(max_size), (result) = YY_NULL)
+ %}
+ 
+ whitespace      [ \t\n]
+@@ -95,6 +99,32 @@
  }
  
  {column}                    {
@@ -326,7 +416,7 @@
                                  if (auto res = parseColumn(yytext))
                                      return Parser::make_COLUMN(*res);
                                  return Parser::make_OUT_OF_RANGE_COLUMN();
-@@ -113,14 +139,13 @@
+@@ -113,14 +143,13 @@
                                  REJECT;
                              }
  "+"{number}                 {
@@ -357,33 +447,74 @@
  
  #include <tuple>
  
-@@ -168,4 +170,32 @@
+@@ -168,4 +170,73 @@
      SPR_MAP_FUNCTION(FunctionId::Weekday,       "WEEKDAY",    ScalarWeekday);
      SPR_MAP_FUNCTION(FunctionId::WeekNum,       "WEEKNUM",    ScalarWeekNum);
      SPR_MAP_FUNCTION(FunctionId::Year,          "YEAR",       ScalarYear);
 +
 +    // Sheets47 additions use the same scalar/coercion/evaluation machinery.
 +    using namespace Sheets47Scientific;
-+    SPR_MAP_FUNCTION(FunctionId::Abs, "ABS", ScalarUnary<Unary::Abs>);
-+    SPR_MAP_FUNCTION(FunctionId::Sqrt, "SQRT", ScalarUnary<Unary::Sqrt>);
-+    SPR_MAP_FUNCTION(FunctionId::Exp, "EXP", ScalarUnary<Unary::Exp>);
-+    SPR_MAP_FUNCTION(FunctionId::Ln, "LN", ScalarUnary<Unary::Ln>);
-+    SPR_MAP_FUNCTION(FunctionId::Log10, "LOG10", ScalarUnary<Unary::Log10>);
-+    SPR_MAP_FUNCTION(FunctionId::Sin, "SIN", ScalarUnary<Unary::Sin>);
-+    SPR_MAP_FUNCTION(FunctionId::Cos, "COS", ScalarUnary<Unary::Cos>);
-+    SPR_MAP_FUNCTION(FunctionId::Tan, "TAN", ScalarUnary<Unary::Tan>);
-+    SPR_MAP_FUNCTION(FunctionId::Asin, "ASIN", ScalarUnary<Unary::Asin>);
-+    SPR_MAP_FUNCTION(FunctionId::Acos, "ACOS", ScalarUnary<Unary::Acos>);
-+    SPR_MAP_FUNCTION(FunctionId::Atan, "ATAN", ScalarUnary<Unary::Atan>);
-+    SPR_MAP_FUNCTION(FunctionId::Sinh, "SINH", ScalarUnary<Unary::Sinh>);
-+    SPR_MAP_FUNCTION(FunctionId::Cosh, "COSH", ScalarUnary<Unary::Cosh>);
-+    SPR_MAP_FUNCTION(FunctionId::Tanh, "TANH", ScalarUnary<Unary::Tanh>);
-+    SPR_MAP_FUNCTION(FunctionId::Asinh, "ASINH", ScalarUnary<Unary::Asinh>);
-+    SPR_MAP_FUNCTION(FunctionId::Acosh, "ACOSH", ScalarUnary<Unary::Acosh>);
-+    SPR_MAP_FUNCTION(FunctionId::Atanh, "ATANH", ScalarUnary<Unary::Atanh>);
-+    SPR_MAP_FUNCTION(FunctionId::Degrees, "DEGREES", ScalarUnary<Unary::Degrees>);
-+    SPR_MAP_FUNCTION(FunctionId::Radians, "RADIANS", ScalarUnary<Unary::Radians>);
-+    SPR_MAP_FUNCTION(FunctionId::Fact, "FACT", ScalarUnary<Unary::Fact>);
++
++    // The twenty single-argument additions share this node: argument handling
++    // is the single FiniteScalarFunction<ScalarNumberArgument> instantiation,
++    // and execute() applies the selected operation to the coerced number. The
++    // double result converts through Scalar(double) exactly as a scalar
++    // function's result does (NaN becomes #NUM!, the division pattern #DIV/0!).
++    class Sheets47UnaryNode : public FiniteScalarFunction<ScalarNumberArgument> {
++        using Super = FiniteScalarFunction<ScalarNumberArgument>;
++    protected:
++        Sheets47UnaryNode(ArgumentList && args, Unary which) noexcept:
++            Super(std::move(args)),
++            m_which(which) {
++        }
++        ~Sheets47UnaryNode() noexcept = default;
++    public:
++        auto execute(ExecutionContext & context) const -> bool override {
++            auto entry = static_cast<ExecutionStackEntry *>(context.stackPointer);
++            if (!context.suppressEvaluation) {
++                Scalar argument = entry->op.result();
++                if (auto number = get<Number>(&argument))
++                    context.returnedValue = Scalar(apply_unary(m_which, number->value()));
++                else
++                    context.returnedValue = std::move(argument);
++            }
++            context.returnedExtent = entry->extent;
++            return true;
++        }
++    private:
++        Unary m_which;
++    };
++
++    template<Unary Which>
++    class Sheets47Unary : public Sheets47UnaryNode {
++    protected:
++        Sheets47Unary(ArgumentList && args) noexcept:
++            Sheets47UnaryNode(std::move(args), Which) {
++        }
++        ~Sheets47Unary() noexcept = default;
++    };
++    #define SHEETS47_MAP_UNARY(id, prefix, which) SPR_MAP_FUNCTION_ID_TO_IMPL(id, prefix, 1, 1, Sheets47Unary<which>)
++
++    SHEETS47_MAP_UNARY(FunctionId::Abs, "ABS", Unary::Abs);
++    SHEETS47_MAP_UNARY(FunctionId::Sqrt, "SQRT", Unary::Sqrt);
++    SHEETS47_MAP_UNARY(FunctionId::Exp, "EXP", Unary::Exp);
++    SHEETS47_MAP_UNARY(FunctionId::Ln, "LN", Unary::Ln);
++    SHEETS47_MAP_UNARY(FunctionId::Log10, "LOG10", Unary::Log10);
++    SHEETS47_MAP_UNARY(FunctionId::Sin, "SIN", Unary::Sin);
++    SHEETS47_MAP_UNARY(FunctionId::Cos, "COS", Unary::Cos);
++    SHEETS47_MAP_UNARY(FunctionId::Tan, "TAN", Unary::Tan);
++    SHEETS47_MAP_UNARY(FunctionId::Asin, "ASIN", Unary::Asin);
++    SHEETS47_MAP_UNARY(FunctionId::Acos, "ACOS", Unary::Acos);
++    SHEETS47_MAP_UNARY(FunctionId::Atan, "ATAN", Unary::Atan);
++    SHEETS47_MAP_UNARY(FunctionId::Sinh, "SINH", Unary::Sinh);
++    SHEETS47_MAP_UNARY(FunctionId::Cosh, "COSH", Unary::Cosh);
++    SHEETS47_MAP_UNARY(FunctionId::Tanh, "TANH", Unary::Tanh);
++    SHEETS47_MAP_UNARY(FunctionId::Asinh, "ASINH", Unary::Asinh);
++    SHEETS47_MAP_UNARY(FunctionId::Acosh, "ACOSH", Unary::Acosh);
++    SHEETS47_MAP_UNARY(FunctionId::Atanh, "ATANH", Unary::Atanh);
++    SHEETS47_MAP_UNARY(FunctionId::Degrees, "DEGREES", Unary::Degrees);
++    SHEETS47_MAP_UNARY(FunctionId::Radians, "RADIANS", Unary::Radians);
++    SHEETS47_MAP_UNARY(FunctionId::Fact, "FACT", Unary::Fact);
 +    SPR_MAP_FUNCTION(FunctionId::Power, "POWER", ScalarPowerFunction);
 +    SPR_MAP_FUNCTION(FunctionId::Log, "LOG", ScalarLog);
 +    SPR_MAP_FUNCTION(FunctionId::Pi, "PI", ScalarPi);
@@ -448,7 +579,7 @@
  
 --- a/lib/code/src/scalar-date-functions.h
 +++ b/lib/code/src/scalar-date-functions.h
-@@ -23,14 +23,14 @@
+@@ -23,14 +23,21 @@
          static constexpr auto s_maxValue = (s_maxDate - s_base).count();
  
          struct Now {
@@ -465,11 +596,18 @@
 -                tm localTime;
 -                localtime_r(&now, &localTime);
 +                tm localTime{};
++            #if defined(SHEETS47_DMCP5)
++                // The DMCP5 RTC keeps local wall time and the platform's
++                // _gettimeofday encodes it without a zone, so UTC conversion
++                // yields the local fields without newlib's TZ parser.
++                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
++            #else
 +                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
++            #endif
                  
                  auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                         month(localTime.tm_mon + 1),
-@@ -63,14 +63,14 @@
+@@ -63,14 +70,21 @@
          
          struct Today {
  
@@ -486,11 +624,18 @@
 -                tm localTime;
 -                localtime_r(&now, &localTime);
 +                tm localTime{};
++            #if defined(SHEETS47_DMCP5)
++                // The DMCP5 RTC keeps local wall time and the platform's
++                // _gettimeofday encodes it without a zone, so UTC conversion
++                // yields the local fields without newlib's TZ parser.
++                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
++            #else
 +                if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
++            #endif
                  
                  auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                         month(localTime.tm_mon + 1),
-@@ -167,22 +167,22 @@
+@@ -167,22 +181,22 @@
          
          struct Hour {
              auto operator()(Number dateSerial) const noexcept -> Scalar {
@@ -519,7 +664,7 @@
                  });
              };
          };
-@@ -466,7 +466,11 @@
+@@ -466,7 +480,11 @@
              
              double days;
              auto timePart = std::modf(dateSerial.value(), &days);

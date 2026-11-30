@@ -49,14 +49,17 @@ def main():
     includes = ['src', 'third_party/spreader/lib/code/inc', 'third_party/spreader/lib/code/src',
                 'third_party/spreader/lib/code/generated', 'third_party/sys_string/lib/inc',
                 'third_party/intrusive_shared_ptr/inc']
-    flags = ['-std=c++20', '-Os', '-g', '-DNDEBUG', '-DSPR_SINGLE_THREADED=1', '-DSHEETS47_SMALL_GRID=1', '-ffunction-sections', '-fdata-sections',
+    # SYS_STRING_ASCII_ONLY: case/property tables for ASCII only; 0.1.0 accepts ASCII text only.
+    flags = ['-std=c++20', '-Os', '-g', '-DNDEBUG', '-DSPR_SINGLE_THREADED=1', '-DSHEETS47_SMALL_GRID=1', '-DSYS_STRING_ASCII_ONLY=1', '-ffunction-sections', '-fdata-sections',
              '-fno-threadsafe-statics', '-Wall', '-Wextra', '-Wno-unused-parameter']
     sanitizer=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if args.mode=='host-sanitize' else []
     flags+=sanitizer
     cpu = ['-mthumb', '-march=armv7e-m', '-mfloat-abi=hard', '-mfpu=fpv4-sp-d16'] if device else []
     if device:
         includes += ['third_party/dmcp5/dmcp', 'src/platform/dmcp5']
-        flags += ['-std=gnu++20', '-DSHEETS47_DMCP5=1', '-DSYS_STRING_USE_GENERIC=1', '-fno-rtti', '-fstack-usage',
+        # C++ objects carry LTO bytecode; the SDK startup/syscall C and assembly
+        # stay ordinary objects so the program header and firmware hooks remain.
+        flags += ['-std=gnu++20', '-DSHEETS47_DMCP5=1', '-DSYS_STRING_USE_GENERIC=1', '-fno-rtti', '-flto',
                   '-D__weak=__attribute__((weak))', '-D__packed=__attribute__((__packed__))']
     else:
         includes += ['third_party/dmcp5/dmcp']
@@ -107,7 +110,12 @@ def main():
     target = out / ('sheets47.elf' if device else 'sheets47-tests')
     link = [cxx, *cpu, *sanitizer, *map(str, objects), '-Wl,--gc-sections', '-Wl,-Map=' + str(out / 'sheets47.map')]
     if device:
-        link += ['-nostartfiles', '-Tsrc/platform/dmcp5/sheets47.ld', '-Wl,--wrap=_malloc_r', '-Wl,--wrap=_free_r', '-lm']
+        # One LTO partition gives the smallest image and a single, deterministic
+        # link-time stack report (stack/ltrans0.ltrans.su) for the release record.
+        stack = out / 'stack'
+        stack.mkdir(exist_ok=True)
+        link += ['-flto', '-flto-partition=one', '-Os', '-fstack-usage', '-dumpdir', str(stack) + '/',
+                 '-nostartfiles', '-Tsrc/platform/dmcp5/sheets47.ld', '-Wl,--wrap=_malloc_r', '-Wl,--wrap=_free_r', '-lm']
     else:
         link += ['-Wl,--wrap=malloc', '-Wl,--wrap=realloc']
     link += ['-o', str(target)]

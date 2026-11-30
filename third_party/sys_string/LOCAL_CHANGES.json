@@ -3,5 +3,10 @@
     "path": "lib/inc/sys_string/impl/platform.h",
     "original_sha256": "05f4d0e1dc5de42d2c1cf1d55a94a49b668a2872ac105b6f9f1f6fb6cfc7a948",
     "local_sha256": "75f3a418146cf2fa80b1fdd494325a7c9788694cee58a7c891ea247de6267037"
+  },
+  {
+    "path": "lib/src/unicode_mappings.cpp",
+    "original_sha256": "7c91c67c1d1c09d7630f2df71745a5dc111cc6566a19f88fd3274aac948c91e3",
+    "local_sha256": "f8f0977d0b1f9caa3ead4cf5e7e0d400e383ea92c363df881b0fe597d231f76c"
   }
 ]

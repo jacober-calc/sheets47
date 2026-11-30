@@ -9391,6 +9391,42 @@
       "kind": "number",
       "relative_tolerance": "3e-12",
       "absolute_tolerance": "0"
+    },
+    {
+      "id": "regressions-1047",
+      "group": "regressions",
+      "formula": "=0.12345678901234567891",
+      "expected": "0.12345678901234567891",
+      "kind": "number",
+      "relative_tolerance": "3e-12",
+      "absolute_tolerance": "0"
+    },
+    {
+      "id": "regressions-1048",
+      "group": "regressions",
+      "formula": "=123456789012345678901234",
+      "expected": "123456789012345678901234.0",
+      "kind": "number",
+      "relative_tolerance": "3e-12",
+      "absolute_tolerance": "0"
+    },
+    {
+      "id": "regressions-1049",
+      "group": "regressions",
+      "formula": "=-3.14159265358979323846264338327950288",
+      "expected": "-3.14159265358979323846264338327950288",
+      "kind": "number",
+      "relative_tolerance": "3e-12",
+      "absolute_tolerance": "0"
+    },
+    {
+      "id": "regressions-1050",
+      "group": "regressions",
+      "formula": "=0.000000000000000000001234567890123456789",
+      "expected": "1.234567890123456789e-21",
+      "kind": "number",
+      "relative_tolerance": "3e-12",
+      "absolute_tolerance": "0"
     }
   ],
   "note": "Golden values are generated independently of Spreader. Relative tolerance does not mask tiny nonzero results."

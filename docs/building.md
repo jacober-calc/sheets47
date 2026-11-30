@@ -10,7 +10,7 @@ DMCP5 work uses the ARM compiler below. TI CEdev tools are unrelated.
 
 Run `python3 -B tools/check.py` (or `make check`) after significant changes and
 before copying a new build into the DM32 directory. It runs the normal and
-sanitized integration suites, 1,047 independent math/function cases in each,
+sanitized integration suites, 1,051 independent math/function cases in each,
 the ARM build, host persistence and actual-application PG5Dock checks. It then
 refreshes screenshots, provenance checks and the matching local review package.
 No step deletes files or installs the result on a calculator.
@@ -145,10 +145,32 @@ The historical [16 November header verification](validation/2026-11-16-dm32-head
 identifies that earlier metadata-only build. Later onsheets increments have
 their own binary hash in the current validation record.
 The ARM flags follow the SDK's Thumb/ARMv7E-M, hard-float, FPv4-SP-D16 ABI.
-The project uses size optimization, section garbage collection, C++20,
-single-threaded Spreader, exceptions, and release assertions. The derived
-linker script retains the SDK's 8 KiB static RAM and 1 MiB flash declarations.
-The build records actual requirements and must fit those regions.
+The project uses size optimization (`-Os`), section garbage collection, C++20,
+single-threaded Spreader, exceptions, and release assertions. Since the
+29 November refactor the C++ sources are also compiled for link-time
+optimization (`-flto`, one partition). The SDK startup assembly and
+`pgm_syscalls.c` stay ordinary objects so the program header and firmware
+hooks are kept; platform hooks that only library code references are marked
+`[[gnu::used]]` for the same reason. With LTO, per-function stack sizes come
+from the link step and are written to `build/device/stack/ltrans0.ltrans.su`;
+older per-object `.su` files left in `build/device/` from earlier builds are no
+longer read. The derived linker script retains the SDK's 8 KiB static RAM and
+1 MiB flash declarations. The build records actual requirements and must fit
+those regions.
+
+The device image avoids library code that only serves a console the
+calculator does not have: the platform supplies the C++ terminate handler and
+newlib's assertion hook (both show a stop message on the LCD), Spreader's fatal
+path calls `abort()` without `fprintf`, NOW/TODAY use `gmtime_r` on the
+zone-less RTC clock, and the formula scanner has no stdio input path. Since
+30 November no printf-family call remains: status text is assembled by
+`src/util/text.hpp`, and Fixed2/Scientific cell text by
+`src/engine/number_format.cpp` from Spreader's shortest decimal. Host and device
+builds both define `SYS_STRING_ASCII_ONLY=1`, which keeps only the ASCII subset
+of sys_string's case and property tables; remove it before accepting
+non-ASCII text. See
+[the 29 November refactor review](reviews/2026-11-29-refactor.md) for the
+measured effect of each change.
 
 An engine exception does not imply a transaction succeeded; see the adapter
 and failure tests. A linked `.pg5` is not proof of device compatibility. Real

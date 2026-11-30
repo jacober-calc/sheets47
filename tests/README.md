@@ -5,7 +5,7 @@ root. This is also `make check`. It requires the installed ARM compiler and
 PG5Dock with its existing verified DMCP5 3.58 inputs. No TI tools are needed.
 
 The gate includes normal/sanitized host integration and allocation tests,
-**1,047 independent math/function reference cases**, ARM cross-linking,
+**1,051 independent math/function reference cases**, ARM cross-linking,
 three-process host persistence, actual-release ARM execution under PG5Dock,
 screenshots and release/provenance verification. A failure stops the gate.
 All diagnostics, virtual disks and screenshots are retained without cleanup.
@@ -17,7 +17,8 @@ later retry does not overwrite the only failure record.
 `function_examples.json` covers all 107 catalog names. `function_cases.json`
 adds signs, all ATAN2 quadrants, tiny and large values, logarithms, powers,
 factorials, optional arguments, a rounding/precision matrix, sample/population
-statistics, domain/overflow errors, precedence, leap dates and text regressions.
+statistics, domain/overflow errors, precedence, leap dates, text regressions and
+literals longer than 17 significant digits.
 `generate_function_cases.py` produces references independently of Spreader using
 mpmath at 80 decimal digits, accounting for binary64 input values. Rounding cases
 quantize scaled values to binary64 before independent integer rounding. The
@@ -55,6 +56,19 @@ bounds, revision-aware undo/redo, menu navigation and insertion for all catalog
 entries, argument shortcuts, unchanged-frame suppression, bounded result ranges,
 spill ownership, rejected partial-result copy/paste with clipboard preservation,
 malformed range bounds, source-only persistence, partial writes and corrupt-save fallback.
+`review_regressions()` covers the 29 November refactor findings: confirmation
+questions that other keys cannot replace or bypass, SHIFT redraw, GO TO keys,
+the REF input limit, the formula bar in sub-modes, selection reset, typed number
+rules and long literals, load/save agreement on record validity, oversized head
+files, generation probing without content reads, and Open without write access.
+The 30 November additions check RANGE → FORMAT on a whole selection, hand-written
+Fixed2/Scientific text including halfway rounding, and ASCII-only case mapping.
+`review_fix_regressions()` checks atomic function insertion under allocation
+failure, recovery from generations with invalid calculated ranges, protection of
+the last loadable head during partial writes, allocation failures throughout
+Load/Save, and retention of adapter error codes across subsequent reads. Prior
+generations are rebuilt during Save; memory exhaustion aborts without writing
+and never triggers fallback to an older generation during Open.
 C++ and project C allocation sweeps exercise edit/undo/redo and extended text,
 lookup, conditional, scientific, date and multi-cell formula paths. Failed
 operations must leave the committed worksheet usable and unchanged.

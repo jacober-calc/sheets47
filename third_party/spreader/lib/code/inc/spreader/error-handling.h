@@ -24,6 +24,10 @@ namespace Spreader {
             os_log(OS_LOG_DEFAULT, "fatal error: %s\n", message);
         #elif defined(__EMSCRIPTEN__)
             emscripten_log(EM_LOG_ERROR, "fatal error: %s\n", message);
+        #elif defined(SHEETS47_DMCP5)
+            // Sheets47 DMCP5: there is no console stream; abort() reaches the
+            // platform _exit handler, which reports the stop on the display.
+            (void)message;
         #else
             fprintf(stderr, "fatal error: %s\n", message);
         #endif

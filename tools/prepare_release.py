@@ -96,13 +96,13 @@ def main():
             if pg5dock['status']=='passed' else
             'host-tested and cross-linked; DMCP5 3.58 menus await PG5Dock and physical DM32 trials')
     stack=[]
-    for path in (ROOT/'build/device').glob('*.su'):
+    for path in (ROOT/'build/device/stack').glob('*.su'): # Link-time (LTO) stack reports.
         for line in path.read_text().splitlines():
             parts=line.split('\t')
             if len(parts)>=3 and parts[1].isdigit():stack.append({'bytes':int(parts[1]),'function':parts[0],'kind':parts[2]})
     stack.sort(key=lambda item:item['bytes'],reverse=True)
     record={
-        'date':'2026-11-29','program':'sheets47','version':'0.1.0','status':status,
+        'date':'2026-11-30','program':'sheets47','version':'0.1.0','status':status,
         'prior_build_device_report':json.loads((ROOT/'docs/validation/2026-11-15-dm32-report.json').read_text()),
         'latest_prior_build_feedback':json.loads((ROOT/'docs/validation/2026-11-21-dm32-feedback.json').read_text()),
         'history_policy':{'max_retained_states':8,'accounted_source_budget_bytes':65536,'persistent':False,'target_heap_measured':False},
@@ -120,7 +120,7 @@ def main():
     (ROOT/'docs/validation/0.1.0.json').write_text(json.dumps(record,indent=2)+'\n')
     summary=f'''# sheets47 0.1.0 validation
 
-Recorded 29 November 2026. Version 0.1.0 on `dev`, including the 107-function catalog and scientific additions.
+Recorded 30 November 2026. Version 0.1.0 on `dev`, including the 107-function catalog and scientific additions.
 **Status: {status}.**
 
 The user ran the original build on DM32: the worksheet/demo worked, but Save and
@@ -177,8 +177,11 @@ The INFO screen exposes current target free/largest heap for future trials.
   persistence and structural history; oversized output and direct whole-row/column
   ranges are rejected.
 - Save/load preserves formulas, formats and viewport; corrupt latest generations
-  fall back. Partial data/header writes, unavailable storage, and a failed Save
-  after recovery from a corrupt newer generation preserve a usable prior save.
+  and generations with invalid calculated ranges fall back. Prior generations
+  rebuild before Save chooses which head to retain. Partial data/header writes,
+  unavailable storage, and a failed Save after recovery preserve a usable prior
+  save. Allocation failures during validation abort without writes or fallback;
+  read failures retain the adapter operation and firmware code.
 - UI tests exercise commit/cancel, reference insertion into the original edited
   cell, letter palette, range mode, unchanged-frame zero updates, partial
   navigation updates, and forced redraw after simulated resume.
@@ -265,7 +268,7 @@ See [the user guide](user-guide.md), [build instructions](building.md),
     (ROOT/'docs/validation-0.1.0.md').write_text(summary)
     for source,name in [(ROOT/'NOTICE.md','NOTICE.md'),(ROOT/'LICENSE','LICENSE'),(ROOT/'docs/user-guide.md','USER-GUIDE.md'),(ROOT/'docs/validation-0.1.0.md','VALIDATION.md')]:
         (OUT/name).write_bytes(source.read_bytes())
-    documents=['building.md','functions.md','user-guide.md','feature-roadmap.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','validation/2026-11-21-dm32-feedback.json','changes/0.1.0-storage-menu-fix.md','changes/2026-11-29-functions.md','reviews/2026-11-29-precommit.md','screenshots/README.md']
+    documents=['building.md','functions.md','user-guide.md','feature-roadmap.md','validation-0.1.0.md','validation/0.1.0.json','validation/2026-11-15-dm32-report.json','validation/2026-11-16-dm32-header.json','validation/2026-11-21-dm32-feedback.json','changes/0.1.0-storage-menu-fix.md','changes/2026-11-29-functions.md','reviews/2026-11-29-precommit.md','reviews/2026-11-29-refactor.md','screenshots/README.md']
     documents += [str(path.relative_to(ROOT/'docs')) for path in (ROOT/'docs/screenshots').glob('*.png')]
     for name in documents:
         destination=OUT/'docs'/name;destination.parent.mkdir(parents=True,exist_ok=True)

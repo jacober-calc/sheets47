@@ -110,3 +110,42 @@ Do not regenerate the parser without carrying its allocation patch forward.
 - `src/scalar-date-functions.h`: extract whole seconds with compensation limited
   to one representable input step, capped within the current day. A fixed
   tolerance incorrectly changed valid fractions just before midnight into 00:00.
+
+29 November 2026 refactor (footprint and long literals; see
+`docs/reviews/2026-11-29-refactor.md`):
+
+- `inc/spreader/error-handling.h`: under `SHEETS47_DMCP5`, `fatalError()` calls
+  `abort()` without `fprintf(stderr, ...)`. The calculator has no console stream,
+  and the inline call linked newlib's `vfprintf` and FILE machinery into nearly
+  every engine object (about 9 KiB). `abort()` reaches the platform `_exit`
+  handler, which shows the stop on the display. Host builds still print.
+- `src/scalar-date-functions.h`: under `SHEETS47_DMCP5`, NOW/TODAY convert with
+  `gmtime_r` instead of `localtime_r`. The DMCP5 RTC keeps local wall time and
+  the platform `_gettimeofday` encodes it without a zone, and newlib has no TZ
+  set, so both functions return the same fields. `localtime_r` linked newlib's
+  TZ parser, `sscanf` and two wide-character tables (about 37 KiB). Host builds
+  keep `localtime_r`.
+- `inc/spreader/floating-decimal.h`: `FloatingDecimal::Builder` keeps the leading
+  17 significant digits of a longer literal, rounding half up on the first
+  dropped digit, instead of rejecting it. Formula literals such as
+  `=0.12345678901234567891` previously produced a syntax error, and typed
+  constants, criteria text and the lexer share this builder. A result may differ
+  from correct rounding of the full literal by one unit in the last place.
+  Literals of up to 17 digits convert exactly as before.
+- `src/formula.l` and the mirrored `generated/formula-lexer.cpp`: define
+  `YY_INPUT` as end of input. Formulas are scanned only from in-memory buffers
+  that never refill, so the default stdio input (`fread`/`getc`) was unreachable
+  but linked about 3 KiB of stdio. Keep both copies together on regeneration.
+
+30 November 2026 (user-approved footprint follow-up):
+
+- `src/functions/finite-scalar-function.cpp`: the twenty single-argument
+  Sheets47 scientific additions (ABS through FACT) share one node,
+  `Sheets47UnaryNode`, instead of one `FiniteScalarFunction` instantiation each
+  (about 13 KiB). Argument handling is the single
+  `FiniteScalarFunction<ScalarNumberArgument>` instantiation, so coercion,
+  errors and array handling are Spreader's; `execute()` applies the selected
+  operation (`apply_unary` in `src/engine/spreader_scientific.hpp`) to the
+  coerced number and converts the result through `Scalar(double)` as before.
+  4,011 formulas, including ranges, text, logical and error arguments to every
+  one of these functions, gave identical results before and after.

@@ -2,7 +2,7 @@
   {
     "path": "lib/code/generated/formula-lexer.cpp",
     "original_sha256": "761a30c1948d111ae907ccc244b6906f540a09545f5df6a2e3d3975c8bdf76ab",
-    "local_sha256": "003fe160e343ad57beb9ba64d44bb91e651a0a78a07083f156f7ef28ae6efc9d"
+    "local_sha256": "f491d86cb3c05adb4038a588c5181597e2c05cd034c5656162dc0f0fca07e262"
   },
   {
     "path": "lib/code/generated/formula-parser.h",
@@ -20,9 +20,14 @@
     "local_sha256": "4957db068300dcb22a4a1f9aa7bd14b2af10a398e6f2ccfd5fa9afbe4a45ec4a"
   },
   {
+    "path": "lib/code/inc/spreader/error-handling.h",
+    "original_sha256": "9567fb23a43e7357b7bbdb82c82b240bdb1b9c4d4bb8747a3e9e69212e36e228",
+    "local_sha256": "f580f39595b2ad1783966dc03bb191e5051de63cf417aedf17527056093ba162"
+  },
+  {
     "path": "lib/code/inc/spreader/floating-decimal.h",
     "original_sha256": "dc80eba78cd0d3a39a87d76e8534b75245168505400cdca342c5a13212950355",
-    "local_sha256": "c33c728d1459a8aaa3bf43bec0cc680559972404a8b0f022a79cd1960d257e92"
+    "local_sha256": "983622fc8f8d9f8367d0d31cb9d30960c76a144531c58419b9c56ac1857a0493"
   },
   {
     "path": "lib/code/inc/spreader/numeric.h",
@@ -47,12 +52,12 @@
   {
     "path": "lib/code/src/formula.l",
     "original_sha256": "7c77ad4665c46a27dc9b222177669307eee13fb91a64388bfd306394f64d9169",
-    "local_sha256": "0e02c5f85b11e8b5cbe727de7a3ccfb2d1d94890b3c3f0c489f6cd7b39ef316d"
+    "local_sha256": "becaa182536bd772e3fe164237903a791b938db276138727ec358f19a6431946"
   },
   {
     "path": "lib/code/src/functions/finite-scalar-function.cpp",
     "original_sha256": "73b82302b91aea7f2d2c896984c2d5844a9f92e72eb8dbcb05b820bbd5c7142d",
-    "local_sha256": "501921bd243bd9f62e386e79a936bf3b02182693f0e7109e8e906aa39d2f04b9"
+    "local_sha256": "1f37c9ab378b147ae8b39cfa6a445d31ff235ff64194ad435dc2aa5ac8260727"
   },
   {
     "path": "lib/code/src/functions/func-indirect.cpp",
@@ -67,7 +72,7 @@
   {
     "path": "lib/code/src/scalar-date-functions.h",
     "original_sha256": "d36d546e9a43afe8b00d430e5fef84442e5e8f922fd5c9a14d3dc55420841105",
-    "local_sha256": "a0d448b34e9c6654f9ba61da88aef687c628ff635349e6fb225c731280dd63b6"
+    "local_sha256": "240502f26cd8c8d49eda856315ca3890f9b3caae7042101aeca04acbed4d91e4"
   },
   {
     "path": "lib/code/src/scalar-function.h",

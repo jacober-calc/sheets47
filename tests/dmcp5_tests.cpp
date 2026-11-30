@@ -120,7 +120,7 @@ unsigned dmcp5_tests(){
     require(fw.write_enabled==1,"caller write state restored exactly");fw.write_enabled=0;
     std::vector<uint8_t> loaded;
     require(files.read("TEST.S47",loaded,64)==ReadResult::Ok&&loaded==bytes,"device adapter reads saved bytes");
-    require(files.read("TEST.S47",loaded,2)==ReadResult::Error&&!fw.opened,"oversized read closes handle");
+    require(files.read("TEST.S47",loaded,2)==ReadResult::Invalid&&!fw.opened,"oversized read is invalid content and closes handle");
     require(files.read("MISSING.S47",loaded,64)==ReadResult::Missing,"missing file distinct from disk error");
     fw.ready=false;require(!files.prepare()&&!files.write("NOTREADY.S47",bytes,true),"unavailable disk rejected");fw.ready=true;
 

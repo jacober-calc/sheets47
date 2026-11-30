@@ -173,26 +173,67 @@ namespace Spreader {
 
     // Sheets47 additions use the same scalar/coercion/evaluation machinery.
     using namespace Sheets47Scientific;
-    SPR_MAP_FUNCTION(FunctionId::Abs, "ABS", ScalarUnary<Unary::Abs>);
-    SPR_MAP_FUNCTION(FunctionId::Sqrt, "SQRT", ScalarUnary<Unary::Sqrt>);
-    SPR_MAP_FUNCTION(FunctionId::Exp, "EXP", ScalarUnary<Unary::Exp>);
-    SPR_MAP_FUNCTION(FunctionId::Ln, "LN", ScalarUnary<Unary::Ln>);
-    SPR_MAP_FUNCTION(FunctionId::Log10, "LOG10", ScalarUnary<Unary::Log10>);
-    SPR_MAP_FUNCTION(FunctionId::Sin, "SIN", ScalarUnary<Unary::Sin>);
-    SPR_MAP_FUNCTION(FunctionId::Cos, "COS", ScalarUnary<Unary::Cos>);
-    SPR_MAP_FUNCTION(FunctionId::Tan, "TAN", ScalarUnary<Unary::Tan>);
-    SPR_MAP_FUNCTION(FunctionId::Asin, "ASIN", ScalarUnary<Unary::Asin>);
-    SPR_MAP_FUNCTION(FunctionId::Acos, "ACOS", ScalarUnary<Unary::Acos>);
-    SPR_MAP_FUNCTION(FunctionId::Atan, "ATAN", ScalarUnary<Unary::Atan>);
-    SPR_MAP_FUNCTION(FunctionId::Sinh, "SINH", ScalarUnary<Unary::Sinh>);
-    SPR_MAP_FUNCTION(FunctionId::Cosh, "COSH", ScalarUnary<Unary::Cosh>);
-    SPR_MAP_FUNCTION(FunctionId::Tanh, "TANH", ScalarUnary<Unary::Tanh>);
-    SPR_MAP_FUNCTION(FunctionId::Asinh, "ASINH", ScalarUnary<Unary::Asinh>);
-    SPR_MAP_FUNCTION(FunctionId::Acosh, "ACOSH", ScalarUnary<Unary::Acosh>);
-    SPR_MAP_FUNCTION(FunctionId::Atanh, "ATANH", ScalarUnary<Unary::Atanh>);
-    SPR_MAP_FUNCTION(FunctionId::Degrees, "DEGREES", ScalarUnary<Unary::Degrees>);
-    SPR_MAP_FUNCTION(FunctionId::Radians, "RADIANS", ScalarUnary<Unary::Radians>);
-    SPR_MAP_FUNCTION(FunctionId::Fact, "FACT", ScalarUnary<Unary::Fact>);
+
+    // The twenty single-argument additions share this node: argument handling
+    // is the single FiniteScalarFunction<ScalarNumberArgument> instantiation,
+    // and execute() applies the selected operation to the coerced number. The
+    // double result converts through Scalar(double) exactly as a scalar
+    // function's result does (NaN becomes #NUM!, the division pattern #DIV/0!).
+    class Sheets47UnaryNode : public FiniteScalarFunction<ScalarNumberArgument> {
+        using Super = FiniteScalarFunction<ScalarNumberArgument>;
+    protected:
+        Sheets47UnaryNode(ArgumentList && args, Unary which) noexcept:
+            Super(std::move(args)),
+            m_which(which) {
+        }
+        ~Sheets47UnaryNode() noexcept = default;
+    public:
+        auto execute(ExecutionContext & context) const -> bool override {
+            auto entry = static_cast<ExecutionStackEntry *>(context.stackPointer);
+            if (!context.suppressEvaluation) {
+                Scalar argument = entry->op.result();
+                if (auto number = get<Number>(&argument))
+                    context.returnedValue = Scalar(apply_unary(m_which, number->value()));
+                else
+                    context.returnedValue = std::move(argument);
+            }
+            context.returnedExtent = entry->extent;
+            return true;
+        }
+    private:
+        Unary m_which;
+    };
+
+    template<Unary Which>
+    class Sheets47Unary : public Sheets47UnaryNode {
+    protected:
+        Sheets47Unary(ArgumentList && args) noexcept:
+            Sheets47UnaryNode(std::move(args), Which) {
+        }
+        ~Sheets47Unary() noexcept = default;
+    };
+    #define SHEETS47_MAP_UNARY(id, prefix, which) SPR_MAP_FUNCTION_ID_TO_IMPL(id, prefix, 1, 1, Sheets47Unary<which>)
+
+    SHEETS47_MAP_UNARY(FunctionId::Abs, "ABS", Unary::Abs);
+    SHEETS47_MAP_UNARY(FunctionId::Sqrt, "SQRT", Unary::Sqrt);
+    SHEETS47_MAP_UNARY(FunctionId::Exp, "EXP", Unary::Exp);
+    SHEETS47_MAP_UNARY(FunctionId::Ln, "LN", Unary::Ln);
+    SHEETS47_MAP_UNARY(FunctionId::Log10, "LOG10", Unary::Log10);
+    SHEETS47_MAP_UNARY(FunctionId::Sin, "SIN", Unary::Sin);
+    SHEETS47_MAP_UNARY(FunctionId::Cos, "COS", Unary::Cos);
+    SHEETS47_MAP_UNARY(FunctionId::Tan, "TAN", Unary::Tan);
+    SHEETS47_MAP_UNARY(FunctionId::Asin, "ASIN", Unary::Asin);
+    SHEETS47_MAP_UNARY(FunctionId::Acos, "ACOS", Unary::Acos);
+    SHEETS47_MAP_UNARY(FunctionId::Atan, "ATAN", Unary::Atan);
+    SHEETS47_MAP_UNARY(FunctionId::Sinh, "SINH", Unary::Sinh);
+    SHEETS47_MAP_UNARY(FunctionId::Cosh, "COSH", Unary::Cosh);
+    SHEETS47_MAP_UNARY(FunctionId::Tanh, "TANH", Unary::Tanh);
+    SHEETS47_MAP_UNARY(FunctionId::Asinh, "ASINH", Unary::Asinh);
+    SHEETS47_MAP_UNARY(FunctionId::Acosh, "ACOSH", Unary::Acosh);
+    SHEETS47_MAP_UNARY(FunctionId::Atanh, "ATANH", Unary::Atanh);
+    SHEETS47_MAP_UNARY(FunctionId::Degrees, "DEGREES", Unary::Degrees);
+    SHEETS47_MAP_UNARY(FunctionId::Radians, "RADIANS", Unary::Radians);
+    SHEETS47_MAP_UNARY(FunctionId::Fact, "FACT", Unary::Fact);
     SPR_MAP_FUNCTION(FunctionId::Power, "POWER", ScalarPowerFunction);
     SPR_MAP_FUNCTION(FunctionId::Log, "LOG", ScalarLog);
     SPR_MAP_FUNCTION(FunctionId::Pi, "PI", ScalarPi);

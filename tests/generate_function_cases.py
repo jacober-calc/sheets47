@@ -97,6 +97,11 @@ def main():
     for literal in ['0.36787944117144233','0.99999999999999999','1.7976931348623157e308']:
         numeric('regressions',literal,arg(literal))
     numeric('regressions','1e-3+2e-3*4',mp.mpf(9)/1000)
+    # Literals longer than binary64's 17 significant digits keep the leading
+    # digits (rounded) instead of failing to parse; expected values are exact.
+    for literal in ['0.12345678901234567891','123456789012345678901234','-3.14159265358979323846264338327950288',
+                    '0.000000000000000000001234567890123456789']:
+        numeric('regressions',literal,mp.mpf(literal))
     record={'schema':1,'oracle':f'mpmath {mp.__version__}, 80 decimal digits; binary64 input values',
             'cases':cases,'note':'Golden values are generated independently of Spreader. Relative tolerance does not mask tiny nonzero results.'}
     (ROOT/'tests/function_cases.json').write_text(json.dumps(record,indent=2)+'\n')

@@ -30,7 +30,14 @@ namespace Spreader {
                 
                 auto now = time(nullptr);
                 tm localTime{};
+            #if defined(SHEETS47_DMCP5)
+                // The DMCP5 RTC keeps local wall time and the platform's
+                // _gettimeofday encodes it without a zone, so UTC conversion
+                // yields the local fields without newlib's TZ parser.
+                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
+            #else
                 if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
+            #endif
                 
                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                        month(localTime.tm_mon + 1),
@@ -70,7 +77,14 @@ namespace Spreader {
                 
                 auto now = time(nullptr);
                 tm localTime{};
+            #if defined(SHEETS47_DMCP5)
+                // The DMCP5 RTC keeps local wall time and the platform's
+                // _gettimeofday encodes it without a zone, so UTC conversion
+                // yields the local fields without newlib's TZ parser.
+                if(now==time_t(-1) || !gmtime_r(&now, &localTime))return Error::NotANumber;
+            #else
                 if(now==time_t(-1) || !localtime_r(&now, &localTime))return Error::NotANumber;
+            #endif
                 
                 auto today = local_days(year_month_day(year(localTime.tm_year + 1900),
                                                        month(localTime.tm_mon + 1),

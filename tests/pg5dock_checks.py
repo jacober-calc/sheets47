@@ -23,14 +23,14 @@ from function_regression import load_cases,digest,CASES
 
 def checksum(data):return data+struct.pack('<I',zlib.crc32(data))
 
-def workbook(disk,records,active=0,top=0,column=0):
+def workbook(disk,records,active=0,top=0,column=0,generation=1):
     directory=disk/'SHEETS47';directory.mkdir(parents=True,exist_ok=True)
-    data=b'S47W'+struct.pack('<HHIHHBHB',1,0,1,len(records),active,column,top,0)
+    data=b'S47W'+struct.pack('<HHIHHBHB',1,0,generation,len(records),active,column,top,0)
     for row,column,text in records:
         encoded=text.encode('ascii');assert len(encoded)<=143
         data+=struct.pack('<HBBH',row,column,0,len(encoded))+encoded
-    (directory/'B0000001.S47').write_bytes(checksum(data))
-    (directory/'HEAD1.S47').write_bytes(checksum(b'S47H'+struct.pack('<I',1)))
+    (directory/f'B{generation:07}.S47').write_bytes(checksum(data))
+    (directory/f'HEAD{generation%2}.S47').write_bytes(checksum(b'S47H'+struct.pack('<I',generation)))
 
 def predicate(case):
     expression=case['formula'][1:]
@@ -184,6 +184,30 @@ def main():
         peaks.append(machine.heap.peak)
     finally:machine.close()
     checks.append('overlapping vertical-result fill and save/reopen without invalid spill references')
+    # CRC-valid sources can still fail engine reconstruction (for example a
+    # volatile formula whose result range grows after it was saved). Qualify
+    # fallback and the following Save using the actual release ARM program.
+    folder=out/'engine-recovery';folder.mkdir()
+    workbook(folder/'actual',[(0,0,'7')])
+    workbook(folder/'actual',[(0,0,'=B1:Z20')],generation=2)
+    workbook(folder/'expected',[(0,0,'7')])
+    expected=folder/'expected.pbm'
+    host(binary,folder/'expected'/'SHEETS47',['frame '+str(expected)],folder/'expected.log')
+    prior_head=folder/'actual'/'SHEETS47'/'HEAD1.S47'
+    prior_bytes=prior_head.read_bytes()
+    machine=Machine(program,folder/'actual',firmware=firmware)
+    try:
+        assert machine.settle()=='idle'
+        compare(machine,expected,folder/'arm-recovered.pbm',grid_only=True)
+        for key in ['F5','F1']:tap(machine,key)
+        assert prior_head.read_bytes()==prior_bytes,'Save overwrote the only engine-valid prior head'
+        assert (folder/'actual'/'SHEETS47'/'B0000003.S47').exists()
+        reopened=machine.replacement(program);machine.close();machine=reopened
+        assert machine.settle()=='idle'
+        compare(machine,expected,folder/'arm-reopened.pbm',grid_only=True)
+        peaks.append(machine.heap.peak)
+    finally:machine.close()
+    checks.append('engine-invalid newest generation falls back; subsequent Save preserves the loadable prior head and reopens')
     # Actual keypad/menu flow, editing, persistence and power on one public demo.
     disk=out/'workflow';machine=Machine(program,disk,firmware=firmware)
     try:
@@ -228,7 +252,7 @@ def main():
         assert machine.settle()=='idle' and machine.system_mode and machine.menu['native']
         checks.append('original DMCP launcher return')
     finally:machine.close()
-    report={'date':'2026-11-29','status':'passed','program_sha256':digest(program),
+    report={'date':'2026-11-30','status':'passed','program_sha256':digest(program),
             'interface':'3.18','firmware_version':'3.58','firmware_sha256':SHA256_358,
             'function_cases':checked,'function_groups':dict(Counter(c['group'] for c in cases)),
             'cases_sha256':digest(CASES),'oracle':record['oracle'],'compared_frames':frames,

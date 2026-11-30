@@ -60,8 +60,18 @@ namespace Spreader {
                 SPR_ASSERT_INPUT(digit <= 9);
                 SPR_ASSERT_INPUT(m_exponent == 0);
                 uint64_t newMantissa = m_mantissa * 10 + digit;
-                if (newMantissa > maxDecimalMantissa)
-                    return false;
+                if (newMantissa > maxDecimalMantissa) {
+                    // Sheets47: keep the leading 17 significant digits, as
+                    // spreadsheets keep a bounded precision, instead of
+                    // rejecting a long literal. The first dropped digit rounds
+                    // half up; a dropped integer digit still scales the value.
+                    if (!m_dropped)
+                        m_roundUp = digit >= 5;
+                    m_dropped = true;
+                    if (!m_inFraction)
+                        ++m_droppedDigits;
+                    return true;
+                }
                 m_mantissa = newMantissa;
                 if (m_inFraction)
                     m_fractionCount++;
@@ -83,7 +93,7 @@ namespace Spreader {
             auto addExponentDigit(unsigned digit) noexcept -> bool {
                 SPR_ASSERT_INPUT(digit <= 9);
                 int32_t newExponent = m_exponent * 10 + m_exponentSign * int32_t(digit);
-                int32_t fullExponent = newExponent - m_fractionCount + (m_mantissaDigitsCount - 1);
+                int32_t fullExponent = newExponent - m_fractionCount + m_droppedDigits + (m_mantissaDigitsCount - 1);
                 if (fullExponent < minDecPower || fullExponent >= maxDecPower) {
                     return false;
                 }
@@ -93,7 +103,13 @@ namespace Spreader {
             
             auto build() const noexcept -> FloatingDecimal {
                 
-                return FloatingDecimal(m_negative, m_mantissa, m_exponent - m_fractionCount);
+                uint64_t mantissa = m_mantissa;
+                int32_t exponent = m_exponent - m_fractionCount + m_droppedDigits;
+                if (m_roundUp && ++mantissa > maxDecimalMantissa) {
+                    mantissa /= 10;
+                    ++exponent;
+                }
+                return FloatingDecimal(m_negative, mantissa, exponent);
             }
             
         private:
@@ -104,6 +120,9 @@ namespace Spreader {
             uint64_t m_mantissa = 0;
             int32_t m_exponent = 0;
             int32_t m_fractionCount = 0;
+            int32_t m_droppedDigits = 0;
+            bool m_dropped = false;
+            bool m_roundUp = false;
         };
 
     private:

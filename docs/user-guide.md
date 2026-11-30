@@ -36,6 +36,10 @@ through their DMCP key codes; actual overlays require hardware verification.
 
 - ENTER commits an edit and recalculates. EXIT/F6 cancels the draft.
 - FORM starts a formula with `=`. Ordinary entry accepts numbers or text.
+  An entry is a number when it is a plain decimal (optional sign, digits,
+  decimal point, `E` exponent and surrounding spaces); anything else, such as
+  `0x10`, is stored as text. Numbers longer than 17 significant digits keep
+  the leading 17, in formulas as well as in plain entries.
 - A leading apostrophe forces text, useful for `00123` or literal formula text.
 - EDIT → ABC opens an on-screen letter/symbol palette. UP/DOWN or 8/2 changes
   banks; F1–F6 inserts the displayed character. ENTER returns to the editor.
@@ -55,7 +59,8 @@ through their DMCP key codes; actual overlays require hardware verification.
   trigonometry and other functions.
 - GO TO under `>>` accepts a cell address, then returns to the worksheet.
 
-Text is ASCII in this version. The original bitmap renderer displays lowercase
+Text is ASCII in this version; UPPER, LOWER and case-insensitive matching
+change only the letters A-Z and a-z. The original bitmap renderer displays lowercase
 letters using uppercase glyphs while preserving stored case. Long cell contents
 are abbreviated in the grid; open the editor to inspect or change the source.
 There is no blinking cursor and no continuously updating clock.
@@ -69,15 +74,23 @@ fixed according to Spreader. Empty cells in the copied rectangle clear the
 corresponding destination. The clipboard is RAM-only.
 
 FILLDN copies the top row's formulas/values down the selected columns. INSROW
-inserts above the active row. DELROW under `>>` removes the active row after
-confirmation. CLEAR requests confirmation before removing selected cell contents.
-The row operation rewrites formulas through Spreader; deleting referenced cells
-can leave a visible `#REF!` error. Inserting with an occupied last row is refused.
+and DELROW under `>>` insert a row above, or remove, the active row; DELROW
+asks for confirmation. CLEAR requests confirmation before removing selected
+cell contents. Row operations rewrite formulas through Spreader; deleting
+referenced cells can leave a visible `#REF!` error. Inserting with an occupied
+last row is refused.
 
-FORMAT cycles populated selected cells through General, Fixed2, and Scientific.
-It changes display, not stored numeric precision. Blank-cell formats and column
-resizing are not implemented. Row/column headings and the active selection remain
-visible around the grid, with six contextual softkeys at the bottom.
+FORMAT cycles populated cells through General, Fixed2, and Scientific. On the
+worksheet it changes the active cell. In RANGE it changes every populated cell
+in the selection to the format after the active cell's one, and the selection
+stays so that pressing FORMAT again keeps cycling; each press is one undo step.
+Formats change display, not stored numeric precision. Fixed2 shows two decimals
+and Scientific six significant digits (`1.23457e+04`). Both round the number's
+shortest decimal half away from zero, as spreadsheets do, so 2.675 shows as
+2.68. Digits beyond the 17th significant one show as zeros, and a value that
+rounds to zero shows no minus sign. Blank-cell formats and column resizing are
+not implemented. Row/column headings and the active selection remain visible
+around the grid, with six contextual softkeys at the bottom.
 
 ## Undo and redo
 
@@ -148,7 +161,13 @@ named workbooks or an automatic old-generation retention policy.
 
 Each Save creates a new `Bnnnnnnn.S47` generation and verifies its bytes, then
 updates one of `HEAD0.S47` and `HEAD1.S47`. The previous head/generation is kept.
-Open validates checksums and can fall back to an earlier valid generation.
+Open validates checksums, every cell record and the calculated results, and can
+fall back to an earlier valid generation; it reports "Recovered previous valid
+save" when it does. Save applies the same checks before choosing which previous
+head to preserve. If memory runs out during these checks, the operation stops
+and keeps the current worksheet; Open does not substitute an older generation
+because of memory pressure. Opening needs no disk write access; the first Save
+creates `/SHEETS47`.
 No application command deletes a file. Generations accumulate: keep backups and
 manage space deliberately. Storage failures leave the RAM workbook unsaved.
 This protocol has host failure tests, not a hardware power-loss guarantee.
@@ -165,7 +184,7 @@ path after attempting to save dirty work. The USB entry opens DMCP5's USB menu,
 including USB disk access and serial-console controls. System and DMCP menus
 are supplied by the installed firmware. If saving fails, CONTINUE opens settings
 without saving; CANCEL returns to the worksheet. SETUP/USB can reset the app, so continuing can lose
-unsaved data. Finish or cancel an edit first. All file handles are closed before
+unsaved data. Finish or cancel an edit, and answer any open question, first. All file handles are closed before
 USB disk or system menus; no background writes occur while those menus run.
 Write access is enabled only for directory creation and file writes, then the
 previous firmware protection is restored. Failures identify the operation and
